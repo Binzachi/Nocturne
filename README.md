@@ -1,5 +1,9 @@
 # Nocturne Linux
 
+**Founder and Project Lead:** Justin Andrews (Binzachi)
+
+Nocturne Linux is an independently developed Linux distribution founded and maintained under the direction of Justin Andrews.
+
 Nocturne is an owner-directed operating-system project built from a maintained Linux kernel foundation and original native systems. Its direction is a coherent, modern, low-light operating environment for gaming, development and general computing, with security, resource discipline, usability and complete engineering verification as mandatory requirements.
 
 ## Development foundation
