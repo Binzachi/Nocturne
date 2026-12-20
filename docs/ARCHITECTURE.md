@@ -1,0 +1,19 @@
+# Architecture and design direction
+
+Nocturne is developed from the maintained kernel upward, using original C23 systems. Each boundary below must be verified against current source and approved requirements; this overview is not a complete specification and does not replace more detailed owner decisions.
+
+- Native 64-bit UEFI, modern x86-64 (x86-64-v3 capability baseline subject to verification), GPT, DDR4 or newer or modern equivalent, NVMe/UFS system storage, Btrfs primary system filesystem, and necessary modern secondary and peripheral capabilities. No legacy boot architecture. Capability-based hardware discovery and portable interfaces.
+- Maintained kernel foundation: verified upstream source, approved transformations and configuration, C23 target and hosted-tool engineering, CMake/Ninja build graph, signed modules, boot and development artifacts. Exact identity and provenance, with no unnecessary duplicate builds.
+- Original native runtime: executable startup, syscall ABI contracts and resource ownership. Initialization owns essential filesystems, process lifecycle and controlled system transitions. Separate unprivileged interactive session. Do not substitute an inherited userspace or service manager.
+- `nsh`: command grammar, execution, completion, documentation, status, input editing, streaming and future scripting. Unified parsing and command definitions, explicit process/descriptor lifecycle, semantic data versus presentation.
+- Noche: original terminal presentation, Unicode rendering, complete output records, scrollback, search, copy, history, session recovery, tabs and splits. It must remain independently usable and minimally coupled to `nsh`; those are design objectives, not implemented claims.
+- VesperBoot: original boot discovery, selection, firmware interaction and resource delivery. Cairn: original local recovery, safe inspection and later authorized repair/restoration. No dependency on either unfinished component is imposed on current early-userspace validation.
+- BortleWM: the fully unified original graphical desktop environment, including integrated navigation, instrumentation, window/application/task management, workspaces, appearance, system status/controls and session behavior. Do not impose artificial separate applications, processes or duplicated responsibilities. Other original system roles and unresolved boundaries are recorded in the [requirements and design register](REQUIREMENTS.md); preserve all separately approved requirements and do not invent boundaries or rename established systems without authority.
+
+## Visual and interaction system
+
+Black foundation, low-light comfort, original Hybrid and Hybrid Mono typography, consistent functional color coding and explicit non-color meanings. Current 12×24 console font derivative is approved for ongoing evaluation, not permanently fixed. Preserve original artwork and allow appropriate responsive sizing. Distinguish commands/focus (cyan), data and paths (blue), engineering (violet), network (teal), success (green), caution (yellow), diagnostics (orange), errors (red), ordinary text and secondary information. Preserve the approved exact design palette in the authoritative design records; the [requirements register](REQUIREMENTS.md) retains illustrative tokens separately from proven approval. The current console uses approximations; do not present full scalable graphical rendering as implemented.
+
+## Engineering boundaries
+
+Keep original source and approved maintained foundation provenance distinct. External native tools used for production are not product runtime dependencies by assumption. All new implementation, optimization, correctness, architecture, security, resource and validation decisions remain subject to AGENTS.md and the owner's detailed specifications. No formal acceptance is inferred from functional milestones.

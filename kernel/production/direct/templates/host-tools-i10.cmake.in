@@ -1,0 +1,799 @@
+# C23 hosted-producer migration candidates. Existing I09 consumers remain unchanged.
+set(nocturne_host_i10_root "${CMAKE_CURRENT_BINARY_DIR}/host-tools-i10")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/arch/x86/boot")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/arch/x86/boot/compressed")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/arch/x86/entry/vdso/vdso64")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/arch/x86/tools")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/certs")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/crypto")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/crypto/asymmetric_keys")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/drivers/accessibility/speakup")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/drivers/gpu/drm/radeon")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/drivers/gpu/drm/xe")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/drivers/gpu/drm/xe/generated")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/drivers/tty/vt")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/fs/smb/client")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/fs/smb/server")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/lib/crc")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/lib/raid/raid6")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/net/ipv4/netfilter")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/scripts")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/scripts/ipe/polgen")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/scripts/kconfig")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/scripts/mod")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/scripts/selinux/mdp")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/security/ipe")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/security/keys/trusted-keys")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/security/selinux")
+file(MAKE_DIRECTORY "${nocturne_host_i10_root}/usr")
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/kconfig/parser.tab.c" "${nocturne_host_i10_root}/scripts/kconfig/parser.tab.h"
+    COMMAND "@N_HOST_BIN@/bison" "-o" "scripts/kconfig/parser.tab.c" "--defines=scripts/kconfig/parser.tab.h" "-t" "-l" "${KERNEL_SOURCE}/scripts/kconfig/parser.y"
+    DEPENDS "@N_HOST_BIN@/bison" "${KERNEL_SOURCE}/scripts/kconfig/parser.y"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PARSER scripts/kconfig/parser.tab.c"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/kconfig/lexer.lex.c"
+    COMMAND "@N_HOST_BIN@/flex" "-oscripts/kconfig/lexer.lex.c" "-L" "${KERNEL_SOURCE}/scripts/kconfig/lexer.l"
+    DEPENDS "@N_HOST_BIN@/flex" "${KERNEL_SOURCE}/scripts/kconfig/lexer.l"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PARSER scripts/kconfig/lexer.lex.c"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/mod/elfconfig.h"
+    COMMAND "${nocturne_host_i10_root}/scripts/mod/mk_elfconfig" < "${CMAKE_CURRENT_BINARY_DIR}/scripts/mod/empty.o" > "scripts/mod/elfconfig.h"
+    DEPENDS "${nocturne_host_i10_root}/scripts/mod/mk_elfconfig" "${CMAKE_CURRENT_BINARY_DIR}/scripts/mod/empty.o"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE scripts/mod/elfconfig.h"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/arch/x86/boot/compressed/mkpiggy"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/arch/x86/boot/compressed/mkpiggy.d" "-MT" "${nocturne_host_i10_root}/arch/x86/boot/compressed/mkpiggy" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I${KERNEL_SOURCE}/tools/include" "-I" "${KERNEL_GENERATED_ROOT}/arch/x86/boot/compressed" "-o" "${nocturne_host_i10_root}/arch/x86/boot/compressed/mkpiggy" "${KERNEL_SOURCE}/arch/x86/boot/compressed/mkpiggy.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/arch/x86/boot/compressed/mkpiggy.c" "${KERNEL_SOURCE}/tools/include/tools/le_byteshift.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 arch/x86/boot/compressed/mkpiggy"
+    DEPFILE "${nocturne_host_i10_root}/arch/x86/boot/compressed/mkpiggy.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/arch/x86/boot/mkcpustr"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/arch/x86/boot/mkcpustr.d" "-MT" "${nocturne_host_i10_root}/arch/x86/boot/mkcpustr" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I${KERNEL_SOURCE}/tools/include" "-include" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h" "-D__EXPORTED_HEADERS__" "-I" "${KERNEL_GENERATED_ROOT}/arch/x86/boot" "-o" "${nocturne_host_i10_root}/arch/x86/boot/mkcpustr" "${KERNEL_SOURCE}/arch/x86/boot/mkcpustr.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/arch/x86/boot/mkcpustr.c" "${KERNEL_SOURCE}/arch/x86/include/asm/cpufeatures.h" "${KERNEL_SOURCE}/arch/x86/include/asm/vmxfeatures.h" "${KERNEL_GENERATED_ROOT}/arch/x86/kernel/cpu/capflags.c" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 arch/x86/boot/mkcpustr"
+    DEPFILE "${nocturne_host_i10_root}/arch/x86/boot/mkcpustr.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/arch/x86/tools/insn_decoder_test"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/arch/x86/tools/insn_decoder_test.d" "-MT" "${nocturne_host_i10_root}/arch/x86/tools/insn_decoder_test" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I${KERNEL_SOURCE}/tools/include" "-I${KERNEL_SOURCE}/include/uapi" "-I${KERNEL_SOURCE}/arch//include/uapi" "-Wall" "-I${KERNEL_SOURCE}/tools/arch/x86/lib/" "-I${KERNEL_SOURCE}/tools/arch/x86/include/" "-I${KERNEL_GENERATED_ROOT}/./arch/x86/lib/" "-I" "${KERNEL_GENERATED_ROOT}/arch/x86/tools" "-o" "${nocturne_host_i10_root}/arch/x86/tools/insn_decoder_test" "${KERNEL_SOURCE}/arch/x86/tools/insn_decoder_test.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/arch/x86/tools/insn_decoder_test.c" "${KERNEL_SOURCE}/tools/include/linux/kallsyms.h" "${KERNEL_SOURCE}/tools/include/linux/kernel.h" "${KERNEL_SOURCE}/tools/include/linux/build_bug.h" "${KERNEL_SOURCE}/tools/include/linux/compiler.h" "${KERNEL_SOURCE}/tools/include/linux/compiler_types.h" "${KERNEL_SOURCE}/tools/include/linux/compiler-context-analysis.h" "${KERNEL_SOURCE}/tools/include/linux/compiler-gcc.h" "${KERNEL_SOURCE}/tools/include/linux/types.h" "${KERNEL_SOURCE}/tools/include/linux/math.h" "${KERNEL_SOURCE}/tools/include/linux/panic.h" "${KERNEL_SOURCE}/tools/include/linux/container_of.h" "${KERNEL_SOURCE}/tools/arch/x86/include/asm/insn.h" "${KERNEL_SOURCE}/tools/arch/x86/include/asm/inat.h" "${KERNEL_SOURCE}/tools/arch/x86/include/asm/inat_types.h" "${KERNEL_SOURCE}/tools/arch/x86/lib/inat.c" "${KERNEL_GENERATED_ROOT}/arch/x86/lib/inat-tables.c" "${KERNEL_SOURCE}/tools/arch/x86/lib/insn.c" "${KERNEL_SOURCE}/tools/include/linux/unaligned.h" "${KERNEL_SOURCE}/tools/include/vdso/unaligned.h" "${KERNEL_SOURCE}/include/uapi/linux/errno.h" "${KERNEL_SOURCE}/tools/include/linux/kconfig.h" "${KERNEL_SOURCE}/tools/arch/x86/include/asm/emulate_prefix.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 arch/x86/tools/insn_decoder_test"
+    DEPFILE "${nocturne_host_i10_root}/arch/x86/tools/insn_decoder_test.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/arch/x86/tools/insn_sanity"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/arch/x86/tools/insn_sanity.d" "-MT" "${nocturne_host_i10_root}/arch/x86/tools/insn_sanity" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I${KERNEL_SOURCE}/tools/include" "-I${KERNEL_SOURCE}/include/uapi" "-I${KERNEL_SOURCE}/arch//include/uapi" "-Wall" "-I${KERNEL_SOURCE}/tools/arch/x86/lib/" "-I${KERNEL_SOURCE}/tools/arch/x86/include/" "-I${KERNEL_GENERATED_ROOT}/./arch/x86/lib/" "-I" "${KERNEL_GENERATED_ROOT}/arch/x86/tools" "-o" "${nocturne_host_i10_root}/arch/x86/tools/insn_sanity" "${KERNEL_SOURCE}/arch/x86/tools/insn_sanity.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/arch/x86/tools/insn_sanity.c" "${KERNEL_SOURCE}/tools/arch/x86/include/asm/insn.h" "${KERNEL_SOURCE}/tools/arch/x86/include/asm/inat.h" "${KERNEL_SOURCE}/tools/arch/x86/include/asm/inat_types.h" "${KERNEL_SOURCE}/tools/arch/x86/lib/inat.c" "${KERNEL_GENERATED_ROOT}/arch/x86/lib/inat-tables.c" "${KERNEL_SOURCE}/tools/arch/x86/lib/insn.c" "${KERNEL_SOURCE}/tools/include/linux/kernel.h" "${KERNEL_SOURCE}/tools/include/linux/build_bug.h" "${KERNEL_SOURCE}/tools/include/linux/compiler.h" "${KERNEL_SOURCE}/tools/include/linux/compiler_types.h" "${KERNEL_SOURCE}/tools/include/linux/compiler-context-analysis.h" "${KERNEL_SOURCE}/tools/include/linux/compiler-gcc.h" "${KERNEL_SOURCE}/tools/include/linux/math.h" "${KERNEL_SOURCE}/tools/include/linux/panic.h" "${KERNEL_SOURCE}/tools/include/linux/container_of.h" "${KERNEL_SOURCE}/tools/include/linux/unaligned.h" "${KERNEL_SOURCE}/tools/include/vdso/unaligned.h" "${KERNEL_SOURCE}/include/uapi/linux/errno.h" "${KERNEL_SOURCE}/tools/include/linux/kconfig.h" "${KERNEL_SOURCE}/tools/arch/x86/include/asm/emulate_prefix.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 arch/x86/tools/insn_sanity"
+    DEPFILE "${nocturne_host_i10_root}/arch/x86/tools/insn_sanity.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/arch/x86/tools/relocs"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-o" "${nocturne_host_i10_root}/arch/x86/tools/relocs" "${nocturne_host_i10_root}/arch/x86/tools/relocs_32.o" "${nocturne_host_i10_root}/arch/x86/tools/relocs_64.o" "${nocturne_host_i10_root}/arch/x86/tools/relocs_common.o"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${nocturne_host_i10_root}/arch/x86/tools/relocs_32.o" "${nocturne_host_i10_root}/arch/x86/tools/relocs_64.o" "${nocturne_host_i10_root}/arch/x86/tools/relocs_common.o"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-LINK arch/x86/tools/relocs"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/arch/x86/tools/relocs_32.o"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/arch/x86/tools/relocs_32.o.d" "-MT" "${nocturne_host_i10_root}/arch/x86/tools/relocs_32.o" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I${KERNEL_SOURCE}/tools/include" "-I${KERNEL_SOURCE}/include/uapi" "-I${KERNEL_SOURCE}/arch//include/uapi" "-I" "${KERNEL_GENERATED_ROOT}/arch/x86/tools" "-c" "-o" "${nocturne_host_i10_root}/arch/x86/tools/relocs_32.o" "${KERNEL_SOURCE}/arch/x86/tools/relocs_32.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/arch/x86/tools/relocs_32.c" "${KERNEL_SOURCE}/arch/x86/tools/relocs.h" "${KERNEL_SOURCE}/tools/include/tools/le_byteshift.h" "${KERNEL_SOURCE}/arch/x86/tools/relocs.c" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 arch/x86/tools/relocs_32.o"
+    DEPFILE "${nocturne_host_i10_root}/arch/x86/tools/relocs_32.o.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/arch/x86/tools/relocs_64.o"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/arch/x86/tools/relocs_64.o.d" "-MT" "${nocturne_host_i10_root}/arch/x86/tools/relocs_64.o" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I${KERNEL_SOURCE}/tools/include" "-I${KERNEL_SOURCE}/include/uapi" "-I${KERNEL_SOURCE}/arch//include/uapi" "-I" "${KERNEL_GENERATED_ROOT}/arch/x86/tools" "-c" "-o" "${nocturne_host_i10_root}/arch/x86/tools/relocs_64.o" "${KERNEL_SOURCE}/arch/x86/tools/relocs_64.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/arch/x86/tools/relocs_64.c" "${KERNEL_SOURCE}/arch/x86/tools/relocs.h" "${KERNEL_SOURCE}/tools/include/tools/le_byteshift.h" "${KERNEL_SOURCE}/arch/x86/tools/relocs.c" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 arch/x86/tools/relocs_64.o"
+    DEPFILE "${nocturne_host_i10_root}/arch/x86/tools/relocs_64.o.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/arch/x86/tools/relocs_common.o"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/arch/x86/tools/relocs_common.o.d" "-MT" "${nocturne_host_i10_root}/arch/x86/tools/relocs_common.o" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I${KERNEL_SOURCE}/tools/include" "-I${KERNEL_SOURCE}/include/uapi" "-I${KERNEL_SOURCE}/arch//include/uapi" "-I" "${KERNEL_GENERATED_ROOT}/arch/x86/tools" "-c" "-o" "${nocturne_host_i10_root}/arch/x86/tools/relocs_common.o" "${KERNEL_SOURCE}/arch/x86/tools/relocs_common.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/arch/x86/tools/relocs_common.c" "${KERNEL_SOURCE}/arch/x86/tools/relocs.h" "${KERNEL_SOURCE}/tools/include/tools/le_byteshift.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 arch/x86/tools/relocs_common.o"
+    DEPFILE "${nocturne_host_i10_root}/arch/x86/tools/relocs_common.o.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/arch/x86/tools/vdso2c"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/arch/x86/tools/vdso2c.d" "-MT" "${nocturne_host_i10_root}/arch/x86/tools/vdso2c" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I${KERNEL_SOURCE}/tools/include" "-I${KERNEL_SOURCE}/include/uapi" "-I${KERNEL_SOURCE}/arch//include/uapi" "-I" "${KERNEL_GENERATED_ROOT}/arch/x86/tools" "-o" "${nocturne_host_i10_root}/arch/x86/tools/vdso2c" "${KERNEL_SOURCE}/arch/x86/tools/vdso2c.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/arch/x86/tools/vdso2c.c" "${KERNEL_SOURCE}/tools/include/tools/le_byteshift.h" "${KERNEL_SOURCE}/include/uapi/linux/elf.h" "${KERNEL_SOURCE}/tools/include/linux/types.h" "${KERNEL_SOURCE}/include/uapi/linux/elf-em.h" "${KERNEL_SOURCE}/tools/include/linux/kernel.h" "${KERNEL_SOURCE}/tools/include/linux/build_bug.h" "${KERNEL_SOURCE}/tools/include/linux/compiler.h" "${KERNEL_SOURCE}/tools/include/linux/compiler_types.h" "${KERNEL_SOURCE}/tools/include/linux/compiler-context-analysis.h" "${KERNEL_SOURCE}/tools/include/linux/compiler-gcc.h" "${KERNEL_SOURCE}/tools/include/linux/math.h" "${KERNEL_SOURCE}/tools/include/linux/panic.h" "${KERNEL_SOURCE}/tools/include/linux/container_of.h" "${KERNEL_SOURCE}/arch/x86/tools/vdso2c.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 arch/x86/tools/vdso2c"
+    DEPFILE "${nocturne_host_i10_root}/arch/x86/tools/vdso2c.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/certs/extract-cert"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/certs/extract-cert.d" "-MT" "${nocturne_host_i10_root}/certs/extract-cert" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I${KERNEL_SOURCE}/scripts" "-I" "${KERNEL_GENERATED_ROOT}/certs" "-o" "${nocturne_host_i10_root}/certs/extract-cert" "${KERNEL_SOURCE}/certs/extract-cert.c" "-lcrypto"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/certs/extract-cert.c" "${KERNEL_SOURCE}/scripts/ssl-common.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 certs/extract-cert"
+    DEPFILE "${nocturne_host_i10_root}/certs/extract-cert.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/drivers/accessibility/speakup/genmap"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-o" "${nocturne_host_i10_root}/drivers/accessibility/speakup/genmap" "${nocturne_host_i10_root}/drivers/accessibility/speakup/genmap.o"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${nocturne_host_i10_root}/drivers/accessibility/speakup/genmap.o"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-LINK drivers/accessibility/speakup/genmap"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/drivers/accessibility/speakup/genmap.o"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/drivers/accessibility/speakup/genmap.o.d" "-MT" "${nocturne_host_i10_root}/drivers/accessibility/speakup/genmap.o" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${KERNEL_GENERATED_ROOT}/drivers/accessibility/speakup" "-c" "-o" "${nocturne_host_i10_root}/drivers/accessibility/speakup/genmap.o" "${KERNEL_SOURCE}/drivers/accessibility/speakup/genmap.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/drivers/accessibility/speakup/genmap.c" "${KERNEL_SOURCE}/drivers/accessibility/speakup/utils.h" "${KERNEL_GENERATED_ROOT}/drivers/accessibility/speakup/mapdata.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 drivers/accessibility/speakup/genmap.o"
+    DEPFILE "${nocturne_host_i10_root}/drivers/accessibility/speakup/genmap.o.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/drivers/accessibility/speakup/makemapdata"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-o" "${nocturne_host_i10_root}/drivers/accessibility/speakup/makemapdata" "${nocturne_host_i10_root}/drivers/accessibility/speakup/makemapdata.o"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${nocturne_host_i10_root}/drivers/accessibility/speakup/makemapdata.o"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-LINK drivers/accessibility/speakup/makemapdata"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/drivers/accessibility/speakup/makemapdata.o"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/drivers/accessibility/speakup/makemapdata.o.d" "-MT" "${nocturne_host_i10_root}/drivers/accessibility/speakup/makemapdata.o" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${KERNEL_GENERATED_ROOT}/drivers/accessibility/speakup" "-c" "-o" "${nocturne_host_i10_root}/drivers/accessibility/speakup/makemapdata.o" "${KERNEL_SOURCE}/drivers/accessibility/speakup/makemapdata.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/drivers/accessibility/speakup/makemapdata.c" "${KERNEL_SOURCE}/drivers/accessibility/speakup/utils.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 drivers/accessibility/speakup/makemapdata.o"
+    DEPFILE "${nocturne_host_i10_root}/drivers/accessibility/speakup/makemapdata.o.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable.d" "-MT" "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${KERNEL_GENERATED_ROOT}/drivers/gpu/drm/radeon" "-o" "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable" "${KERNEL_SOURCE}/drivers/gpu/drm/radeon/mkregtable.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/drivers/gpu/drm/radeon/mkregtable.c" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 drivers/gpu/drm/radeon/mkregtable"
+    DEPFILE "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/drivers/gpu/drm/xe/xe_gen_wa_oob"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/drivers/gpu/drm/xe/xe_gen_wa_oob.d" "-MT" "${nocturne_host_i10_root}/drivers/gpu/drm/xe/xe_gen_wa_oob" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${KERNEL_GENERATED_ROOT}/drivers/gpu/drm/xe" "-o" "${nocturne_host_i10_root}/drivers/gpu/drm/xe/xe_gen_wa_oob" "${KERNEL_SOURCE}/drivers/gpu/drm/xe/xe_gen_wa_oob.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/drivers/gpu/drm/xe/xe_gen_wa_oob.c" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 drivers/gpu/drm/xe/xe_gen_wa_oob"
+    DEPFILE "${nocturne_host_i10_root}/drivers/gpu/drm/xe/xe_gen_wa_oob.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/drivers/tty/vt/conmakehash"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/drivers/tty/vt/conmakehash.d" "-MT" "${nocturne_host_i10_root}/drivers/tty/vt/conmakehash" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${KERNEL_GENERATED_ROOT}/drivers/tty/vt" "-o" "${nocturne_host_i10_root}/drivers/tty/vt/conmakehash" "${KERNEL_SOURCE}/drivers/tty/vt/conmakehash.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/drivers/tty/vt/conmakehash.c" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 drivers/tty/vt/conmakehash"
+    DEPFILE "${nocturne_host_i10_root}/drivers/tty/vt/conmakehash.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/lib/crc/gen_crc32table"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/lib/crc/gen_crc32table.d" "-MT" "${nocturne_host_i10_root}/lib/crc/gen_crc32table" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${KERNEL_GENERATED_ROOT}/lib/crc" "-o" "${nocturne_host_i10_root}/lib/crc/gen_crc32table" "${KERNEL_SOURCE}/lib/crc/gen_crc32table.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/lib/crc/gen_crc32table.c" "${KERNEL_SOURCE}/include/linux/crc32poly.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 lib/crc/gen_crc32table"
+    DEPFILE "${nocturne_host_i10_root}/lib/crc/gen_crc32table.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/lib/crc/gen_crc64table"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/lib/crc/gen_crc64table.d" "-MT" "${nocturne_host_i10_root}/lib/crc/gen_crc64table" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${KERNEL_GENERATED_ROOT}/lib/crc" "-o" "${nocturne_host_i10_root}/lib/crc/gen_crc64table" "${KERNEL_SOURCE}/lib/crc/gen_crc64table.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/lib/crc/gen_crc64table.c" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 lib/crc/gen_crc64table"
+    DEPFILE "${nocturne_host_i10_root}/lib/crc/gen_crc64table.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/lib/raid/raid6/mktables"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/lib/raid/raid6/mktables.d" "-MT" "${nocturne_host_i10_root}/lib/raid/raid6/mktables" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${KERNEL_GENERATED_ROOT}/lib/raid/raid6" "-o" "${nocturne_host_i10_root}/lib/raid/raid6/mktables" "${KERNEL_SOURCE}/lib/raid/raid6/mktables.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/lib/raid/raid6/mktables.c" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 lib/raid/raid6/mktables"
+    DEPFILE "${nocturne_host_i10_root}/lib/raid/raid6/mktables.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/asn1_compiler"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/scripts/asn1_compiler.d" "-MT" "${nocturne_host_i10_root}/scripts/asn1_compiler" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I${KERNEL_SOURCE}/include" "-I" "${KERNEL_GENERATED_ROOT}/scripts" "-o" "${nocturne_host_i10_root}/scripts/asn1_compiler" "${CMAKE_CURRENT_SOURCE_DIR}/host-source-c23/scripts/asn1_compiler.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${CMAKE_CURRENT_SOURCE_DIR}/host-source-c23/scripts/asn1_compiler.c" "${KERNEL_SOURCE}/include/linux/asn1_ber_bytecode.h" "${KERNEL_SOURCE}/include/linux/asn1.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 scripts/asn1_compiler"
+    DEPFILE "${nocturne_host_i10_root}/scripts/asn1_compiler.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/elf-parse.o"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/scripts/elf-parse.o.d" "-MT" "${nocturne_host_i10_root}/scripts/elf-parse.o" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I${KERNEL_SOURCE}/tools/include" "-I" "${KERNEL_GENERATED_ROOT}/scripts" "-c" "-o" "${nocturne_host_i10_root}/scripts/elf-parse.o" "${KERNEL_SOURCE}/scripts/elf-parse.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/scripts/elf-parse.c" "${KERNEL_SOURCE}/scripts/elf-parse.h" "${KERNEL_SOURCE}/tools/include/tools/be_byteshift.h" "${KERNEL_SOURCE}/tools/include/tools/le_byteshift.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 scripts/elf-parse.o"
+    DEPFILE "${nocturne_host_i10_root}/scripts/elf-parse.o.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/ipe/polgen/polgen"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/scripts/ipe/polgen/polgen.d" "-MT" "${nocturne_host_i10_root}/scripts/ipe/polgen/polgen" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I${KERNEL_SOURCE}/include" "-I${KERNEL_SOURCE}/include/uapi" "-I" "${KERNEL_GENERATED_ROOT}/scripts/ipe/polgen" "-o" "${nocturne_host_i10_root}/scripts/ipe/polgen/polgen" "${KERNEL_SOURCE}/scripts/ipe/polgen/polgen.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/scripts/ipe/polgen/polgen.c" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 scripts/ipe/polgen/polgen"
+    DEPFILE "${nocturne_host_i10_root}/scripts/ipe/polgen/polgen.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/kallsyms"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/scripts/kallsyms.d" "-MT" "${nocturne_host_i10_root}/scripts/kallsyms" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${KERNEL_GENERATED_ROOT}/scripts" "-o" "${nocturne_host_i10_root}/scripts/kallsyms" "${KERNEL_SOURCE}/scripts/kallsyms.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/scripts/kallsyms.c" "${KERNEL_SOURCE}/scripts/include/xalloc.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 scripts/kallsyms"
+    DEPFILE "${nocturne_host_i10_root}/scripts/kallsyms.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/kconfig/conf"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-o" "${nocturne_host_i10_root}/scripts/kconfig/conf" "${nocturne_host_i10_root}/scripts/kconfig/conf.o" "${nocturne_host_i10_root}/scripts/kconfig/confdata.o" "${nocturne_host_i10_root}/scripts/kconfig/expr.o" "${nocturne_host_i10_root}/scripts/kconfig/lexer.lex.o" "${nocturne_host_i10_root}/scripts/kconfig/menu.o" "${nocturne_host_i10_root}/scripts/kconfig/parser.tab.o" "${nocturne_host_i10_root}/scripts/kconfig/preprocess.o" "${nocturne_host_i10_root}/scripts/kconfig/symbol.o" "${nocturne_host_i10_root}/scripts/kconfig/util.o"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${nocturne_host_i10_root}/scripts/kconfig/conf.o" "${nocturne_host_i10_root}/scripts/kconfig/confdata.o" "${nocturne_host_i10_root}/scripts/kconfig/expr.o" "${nocturne_host_i10_root}/scripts/kconfig/lexer.lex.o" "${nocturne_host_i10_root}/scripts/kconfig/menu.o" "${nocturne_host_i10_root}/scripts/kconfig/parser.tab.o" "${nocturne_host_i10_root}/scripts/kconfig/preprocess.o" "${nocturne_host_i10_root}/scripts/kconfig/symbol.o" "${nocturne_host_i10_root}/scripts/kconfig/util.o"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-LINK scripts/kconfig/conf"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/kconfig/conf.o"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/scripts/kconfig/conf.o.d" "-MT" "${nocturne_host_i10_root}/scripts/kconfig/conf.o" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${nocturne_host_i10_root}/scripts/kconfig" "-I" "${KERNEL_GENERATED_ROOT}/scripts/kconfig" "-c" "-o" "${nocturne_host_i10_root}/scripts/kconfig/conf.o" "${KERNEL_SOURCE}/scripts/kconfig/conf.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/scripts/kconfig/conf.c" "${KERNEL_SOURCE}/scripts/kconfig/internal.h" "${KERNEL_SOURCE}/scripts/include/hashtable.h" "${KERNEL_SOURCE}/scripts/include/array_size.h" "${KERNEL_SOURCE}/scripts/include/list.h" "${KERNEL_SOURCE}/scripts/include/list_types.h" "${KERNEL_SOURCE}/scripts/kconfig/lkc.h" "${KERNEL_SOURCE}/scripts/kconfig/expr.h" "${KERNEL_SOURCE}/scripts/kconfig/lkc_proto.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 scripts/kconfig/conf.o"
+    DEPFILE "${nocturne_host_i10_root}/scripts/kconfig/conf.o.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/kconfig/confdata.o"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/scripts/kconfig/confdata.o.d" "-MT" "${nocturne_host_i10_root}/scripts/kconfig/confdata.o" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${nocturne_host_i10_root}/scripts/kconfig" "-I" "${KERNEL_GENERATED_ROOT}/scripts/kconfig" "-iquote" "${KERNEL_SOURCE}/scripts/kconfig" "-c" "-o" "${nocturne_host_i10_root}/scripts/kconfig/confdata.o" "${CMAKE_CURRENT_SOURCE_DIR}/host-source-c23/scripts/kconfig/confdata.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${CMAKE_CURRENT_SOURCE_DIR}/host-source-c23/scripts/kconfig/confdata.c" "${KERNEL_SOURCE}/scripts/include/xalloc.h" "${KERNEL_SOURCE}/scripts/kconfig/internal.h" "${KERNEL_SOURCE}/scripts/include/hashtable.h" "${KERNEL_SOURCE}/scripts/include/array_size.h" "${KERNEL_SOURCE}/scripts/include/list.h" "${KERNEL_SOURCE}/scripts/include/list_types.h" "${KERNEL_SOURCE}/scripts/kconfig/lkc.h" "${KERNEL_SOURCE}/scripts/kconfig/expr.h" "${KERNEL_SOURCE}/scripts/kconfig/lkc_proto.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 scripts/kconfig/confdata.o"
+    DEPFILE "${nocturne_host_i10_root}/scripts/kconfig/confdata.o.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/kconfig/expr.o"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/scripts/kconfig/expr.o.d" "-MT" "${nocturne_host_i10_root}/scripts/kconfig/expr.o" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${nocturne_host_i10_root}/scripts/kconfig" "-I" "${KERNEL_GENERATED_ROOT}/scripts/kconfig" "-c" "-o" "${nocturne_host_i10_root}/scripts/kconfig/expr.o" "${KERNEL_SOURCE}/scripts/kconfig/expr.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/scripts/kconfig/expr.c" "${KERNEL_SOURCE}/scripts/include/hash.h" "${KERNEL_SOURCE}/scripts/include/xalloc.h" "${KERNEL_SOURCE}/scripts/kconfig/internal.h" "${KERNEL_SOURCE}/scripts/include/hashtable.h" "${KERNEL_SOURCE}/scripts/include/array_size.h" "${KERNEL_SOURCE}/scripts/include/list.h" "${KERNEL_SOURCE}/scripts/include/list_types.h" "${KERNEL_SOURCE}/scripts/kconfig/lkc.h" "${KERNEL_SOURCE}/scripts/kconfig/expr.h" "${KERNEL_SOURCE}/scripts/kconfig/lkc_proto.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 scripts/kconfig/expr.o"
+    DEPFILE "${nocturne_host_i10_root}/scripts/kconfig/expr.o.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/kconfig/lexer.lex.o"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/scripts/kconfig/lexer.lex.o.d" "-MT" "${nocturne_host_i10_root}/scripts/kconfig/lexer.lex.o" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${KERNEL_SOURCE}/scripts/kconfig" "-I" "${nocturne_host_i10_root}/scripts/kconfig" "-I" "${KERNEL_GENERATED_ROOT}/scripts/kconfig" "-c" "-o" "${nocturne_host_i10_root}/scripts/kconfig/lexer.lex.o" "${nocturne_host_i10_root}/scripts/kconfig/lexer.lex.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${nocturne_host_i10_root}/scripts/kconfig/lexer.lex.c" "${KERNEL_SOURCE}/scripts/include/xalloc.h" "${KERNEL_SOURCE}/scripts/kconfig/lkc.h" "${KERNEL_SOURCE}/scripts/kconfig/expr.h" "${KERNEL_SOURCE}/scripts/include/list_types.h" "${KERNEL_SOURCE}/scripts/kconfig/lkc_proto.h" "${KERNEL_SOURCE}/scripts/kconfig/preprocess.h" "${nocturne_host_i10_root}/scripts/kconfig/parser.tab.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 scripts/kconfig/lexer.lex.o"
+    DEPFILE "${nocturne_host_i10_root}/scripts/kconfig/lexer.lex.o.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/kconfig/menu.o"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/scripts/kconfig/menu.o.d" "-MT" "${nocturne_host_i10_root}/scripts/kconfig/menu.o" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${nocturne_host_i10_root}/scripts/kconfig" "-I" "${KERNEL_GENERATED_ROOT}/scripts/kconfig" "-c" "-o" "${nocturne_host_i10_root}/scripts/kconfig/menu.o" "${KERNEL_SOURCE}/scripts/kconfig/menu.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/scripts/kconfig/menu.c" "${KERNEL_SOURCE}/scripts/include/list.h" "${KERNEL_SOURCE}/scripts/include/list_types.h" "${KERNEL_SOURCE}/scripts/include/xalloc.h" "${KERNEL_SOURCE}/scripts/kconfig/lkc.h" "${KERNEL_SOURCE}/scripts/kconfig/expr.h" "${KERNEL_SOURCE}/scripts/kconfig/lkc_proto.h" "${KERNEL_SOURCE}/scripts/kconfig/internal.h" "${KERNEL_SOURCE}/scripts/include/hashtable.h" "${KERNEL_SOURCE}/scripts/include/array_size.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 scripts/kconfig/menu.o"
+    DEPFILE "${nocturne_host_i10_root}/scripts/kconfig/menu.o.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/kconfig/parser.tab.o"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/scripts/kconfig/parser.tab.o.d" "-MT" "${nocturne_host_i10_root}/scripts/kconfig/parser.tab.o" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${KERNEL_SOURCE}/scripts/kconfig" "-I" "${nocturne_host_i10_root}/scripts/kconfig" "-I" "${KERNEL_GENERATED_ROOT}/scripts/kconfig" "-c" "-o" "${nocturne_host_i10_root}/scripts/kconfig/parser.tab.o" "${nocturne_host_i10_root}/scripts/kconfig/parser.tab.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${nocturne_host_i10_root}/scripts/kconfig/parser.tab.c" "${KERNEL_SOURCE}/scripts/include/xalloc.h" "${KERNEL_SOURCE}/scripts/kconfig/lkc.h" "${KERNEL_SOURCE}/scripts/kconfig/expr.h" "${KERNEL_SOURCE}/scripts/include/list_types.h" "${KERNEL_SOURCE}/scripts/kconfig/lkc_proto.h" "${KERNEL_SOURCE}/scripts/kconfig/internal.h" "${KERNEL_SOURCE}/scripts/include/hashtable.h" "${KERNEL_SOURCE}/scripts/include/array_size.h" "${KERNEL_SOURCE}/scripts/include/list.h" "${KERNEL_SOURCE}/scripts/kconfig/preprocess.h" "${nocturne_host_i10_root}/scripts/kconfig/parser.tab.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 scripts/kconfig/parser.tab.o"
+    DEPFILE "${nocturne_host_i10_root}/scripts/kconfig/parser.tab.o.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/kconfig/preprocess.o"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/scripts/kconfig/preprocess.o.d" "-MT" "${nocturne_host_i10_root}/scripts/kconfig/preprocess.o" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${nocturne_host_i10_root}/scripts/kconfig" "-I" "${KERNEL_GENERATED_ROOT}/scripts/kconfig" "-c" "-o" "${nocturne_host_i10_root}/scripts/kconfig/preprocess.o" "${KERNEL_SOURCE}/scripts/kconfig/preprocess.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/scripts/kconfig/preprocess.c" "${KERNEL_SOURCE}/scripts/include/array_size.h" "${KERNEL_SOURCE}/scripts/include/list.h" "${KERNEL_SOURCE}/scripts/include/list_types.h" "${KERNEL_SOURCE}/scripts/include/xalloc.h" "${KERNEL_SOURCE}/scripts/kconfig/internal.h" "${KERNEL_SOURCE}/scripts/include/hashtable.h" "${KERNEL_SOURCE}/scripts/kconfig/lkc.h" "${KERNEL_SOURCE}/scripts/kconfig/expr.h" "${KERNEL_SOURCE}/scripts/kconfig/lkc_proto.h" "${KERNEL_SOURCE}/scripts/kconfig/preprocess.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 scripts/kconfig/preprocess.o"
+    DEPFILE "${nocturne_host_i10_root}/scripts/kconfig/preprocess.o.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/kconfig/symbol.o"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/scripts/kconfig/symbol.o.d" "-MT" "${nocturne_host_i10_root}/scripts/kconfig/symbol.o" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${nocturne_host_i10_root}/scripts/kconfig" "-I" "${KERNEL_GENERATED_ROOT}/scripts/kconfig" "-c" "-o" "${nocturne_host_i10_root}/scripts/kconfig/symbol.o" "${KERNEL_SOURCE}/scripts/kconfig/symbol.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/scripts/kconfig/symbol.c" "${KERNEL_SOURCE}/scripts/include/hash.h" "${KERNEL_SOURCE}/scripts/include/xalloc.h" "${KERNEL_SOURCE}/scripts/kconfig/internal.h" "${KERNEL_SOURCE}/scripts/include/hashtable.h" "${KERNEL_SOURCE}/scripts/include/array_size.h" "${KERNEL_SOURCE}/scripts/include/list.h" "${KERNEL_SOURCE}/scripts/include/list_types.h" "${KERNEL_SOURCE}/scripts/kconfig/lkc.h" "${KERNEL_SOURCE}/scripts/kconfig/expr.h" "${KERNEL_SOURCE}/scripts/kconfig/lkc_proto.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 scripts/kconfig/symbol.o"
+    DEPFILE "${nocturne_host_i10_root}/scripts/kconfig/symbol.o.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/kconfig/util.o"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/scripts/kconfig/util.o.d" "-MT" "${nocturne_host_i10_root}/scripts/kconfig/util.o" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${nocturne_host_i10_root}/scripts/kconfig" "-I" "${KERNEL_GENERATED_ROOT}/scripts/kconfig" "-c" "-o" "${nocturne_host_i10_root}/scripts/kconfig/util.o" "${KERNEL_SOURCE}/scripts/kconfig/util.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/scripts/kconfig/util.c" "${KERNEL_SOURCE}/scripts/include/hash.h" "${KERNEL_SOURCE}/scripts/include/hashtable.h" "${KERNEL_SOURCE}/scripts/include/array_size.h" "${KERNEL_SOURCE}/scripts/include/list.h" "${KERNEL_SOURCE}/scripts/include/list_types.h" "${KERNEL_SOURCE}/scripts/include/xalloc.h" "${KERNEL_SOURCE}/scripts/kconfig/lkc.h" "${KERNEL_SOURCE}/scripts/kconfig/expr.h" "${KERNEL_SOURCE}/scripts/kconfig/lkc_proto.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 scripts/kconfig/util.o"
+    DEPFILE "${nocturne_host_i10_root}/scripts/kconfig/util.o.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/mod/file2alias.o"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/scripts/mod/file2alias.o.d" "-MT" "${nocturne_host_i10_root}/scripts/mod/file2alias.o" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${nocturne_host_i10_root}/scripts/mod" "-I" "${KERNEL_GENERATED_ROOT}/scripts/mod" "-c" "-o" "${nocturne_host_i10_root}/scripts/mod/file2alias.o" "${KERNEL_SOURCE}/scripts/mod/file2alias.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/scripts/mod/file2alias.c" "${KERNEL_SOURCE}/scripts/include/list.h" "${KERNEL_SOURCE}/scripts/include/list_types.h" "${KERNEL_SOURCE}/scripts/include/xalloc.h" "${KERNEL_SOURCE}/scripts/mod/modpost.h" "${KERNEL_SOURCE}/include/linux/module_symbol.h" "${nocturne_host_i10_root}/scripts/mod/elfconfig.h" "${KERNEL_GENERATED_ROOT}/scripts/mod/devicetable-offsets.h" "${KERNEL_SOURCE}/include/linux/mod_devicetable.h" "${KERNEL_SOURCE}/include/linux/device-id/acpi.h" "${KERNEL_SOURCE}/include/linux/device-id/amba.h" "${KERNEL_SOURCE}/include/linux/device-id/ap.h" "${KERNEL_SOURCE}/include/linux/device-id/apr.h" "${KERNEL_SOURCE}/include/linux/device-id/auxiliary.h" "${KERNEL_SOURCE}/include/linux/device-id/bcma.h" "${KERNEL_SOURCE}/include/linux/device-id/ccw.h" "${KERNEL_SOURCE}/include/linux/device-id/cdx.h" "${KERNEL_SOURCE}/include/linux/device-id/coreboot.h" "${KERNEL_SOURCE}/include/linux/device-id/css.h" "${KERNEL_SOURCE}/include/linux/device-id/dfl.h" "${KERNEL_SOURCE}/include/linux/device-id/dmi.h" "${KERNEL_SOURCE}/include/linux/device-id/eisa.h" "${KERNEL_SOURCE}/include/linux/device-id/fsl_mc.h" "${KERNEL_SOURCE}/include/linux/device-id/hda.h" "${KERNEL_SOURCE}/include/linux/device-id/hid.h" "${KERNEL_SOURCE}/include/linux/device-id/hv_vmbus.h" "${KERNEL_SOURCE}/include/linux/device-id/i2c.h" "${KERNEL_SOURCE}/include/linux/device-id/i3c.h" "${KERNEL_SOURCE}/include/linux/device-id/ieee1394.h" "${KERNEL_SOURCE}/include/linux/device-id/input.h" "${KERNEL_SOURCE}/include/linux/device-id/ipack.h" "${KERNEL_SOURCE}/include/linux/device-id/isapnp.h" "${KERNEL_SOURCE}/include/linux/device-id/ishtp.h" "${KERNEL_SOURCE}/include/linux/device-id/mcb.h" "${KERNEL_SOURCE}/include/linux/device-id/mdio.h" "${KERNEL_SOURCE}/include/linux/device-id/mei_cl.h" "${KERNEL_SOURCE}/include/linux/device-id/mhi.h" "${KERNEL_SOURCE}/include/linux/device-id/mips_cdmm.h" "${KERNEL_SOURCE}/include/linux/device-id/of.h" "${KERNEL_SOURCE}/include/linux/device-id/parisc.h" "${KERNEL_SOURCE}/include/linux/device-id/pci.h" "${KERNEL_SOURCE}/include/linux/device-id/pcmcia.h" "${KERNEL_SOURCE}/include/linux/device-id/platform.h" "${KERNEL_SOURCE}/include/linux/device-id/pnp.h" "${KERNEL_SOURCE}/include/linux/device-id/rio.h" "${KERNEL_SOURCE}/include/linux/device-id/rpmsg.h" "${KERNEL_SOURCE}/include/linux/device-id/sdio.h" "${KERNEL_SOURCE}/include/linux/device-id/sdw.h" "${KERNEL_SOURCE}/include/linux/device-id/serio.h" "${KERNEL_SOURCE}/include/linux/device-id/slim.h" "${KERNEL_SOURCE}/include/linux/device-id/spi.h" "${KERNEL_SOURCE}/include/linux/device-id/spmi.h" "${KERNEL_SOURCE}/include/linux/device-id/ssam.h" "${KERNEL_SOURCE}/include/linux/device-id/ssb.h" "${KERNEL_SOURCE}/include/linux/device-id/tb.h" "${KERNEL_SOURCE}/include/linux/device-id/tee_client.h" "${KERNEL_SOURCE}/include/linux/device-id/typec.h" "${KERNEL_SOURCE}/include/linux/device-id/ulpi.h" "${KERNEL_SOURCE}/include/linux/device-id/usb.h" "${KERNEL_SOURCE}/include/linux/device-id/vchiq.h" "${KERNEL_SOURCE}/include/linux/device-id/vio.h" "${KERNEL_SOURCE}/include/linux/device-id/virtio.h" "${KERNEL_SOURCE}/include/linux/device-id/wmi.h" "${KERNEL_SOURCE}/include/linux/device-id/x86_cpu.h" "${KERNEL_SOURCE}/include/linux/device-id/zorro.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 scripts/mod/file2alias.o"
+    DEPFILE "${nocturne_host_i10_root}/scripts/mod/file2alias.o.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/mod/mk_elfconfig"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/scripts/mod/mk_elfconfig.d" "-MT" "${nocturne_host_i10_root}/scripts/mod/mk_elfconfig" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${nocturne_host_i10_root}/scripts/mod" "-I" "${KERNEL_GENERATED_ROOT}/scripts/mod" "-o" "${nocturne_host_i10_root}/scripts/mod/mk_elfconfig" "${KERNEL_SOURCE}/scripts/mod/mk_elfconfig.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/scripts/mod/mk_elfconfig.c" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 scripts/mod/mk_elfconfig"
+    DEPFILE "${nocturne_host_i10_root}/scripts/mod/mk_elfconfig.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/mod/modpost"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-o" "${nocturne_host_i10_root}/scripts/mod/modpost" "${nocturne_host_i10_root}/scripts/mod/modpost.o" "${nocturne_host_i10_root}/scripts/mod/file2alias.o" "${nocturne_host_i10_root}/scripts/mod/sumversion.o" "${nocturne_host_i10_root}/scripts/mod/symsearch.o"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${nocturne_host_i10_root}/scripts/mod/modpost.o" "${nocturne_host_i10_root}/scripts/mod/file2alias.o" "${nocturne_host_i10_root}/scripts/mod/sumversion.o" "${nocturne_host_i10_root}/scripts/mod/symsearch.o"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-LINK scripts/mod/modpost"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/mod/modpost.o"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/scripts/mod/modpost.o.d" "-MT" "${nocturne_host_i10_root}/scripts/mod/modpost.o" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${nocturne_host_i10_root}/scripts/mod" "-I" "${KERNEL_GENERATED_ROOT}/scripts/mod" "-c" "-o" "${nocturne_host_i10_root}/scripts/mod/modpost.o" "${KERNEL_SOURCE}/scripts/mod/modpost.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/scripts/mod/modpost.c" "${KERNEL_SOURCE}/scripts/include/hash.h" "${KERNEL_SOURCE}/scripts/include/hashtable.h" "${KERNEL_SOURCE}/scripts/include/array_size.h" "${KERNEL_SOURCE}/scripts/include/list.h" "${KERNEL_SOURCE}/scripts/include/list_types.h" "${KERNEL_SOURCE}/scripts/include/xalloc.h" "${KERNEL_SOURCE}/scripts/mod/modpost.h" "${KERNEL_SOURCE}/include/linux/module_symbol.h" "${nocturne_host_i10_root}/scripts/mod/elfconfig.h" "${KERNEL_SOURCE}/include/linux/license.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 scripts/mod/modpost.o"
+    DEPFILE "${nocturne_host_i10_root}/scripts/mod/modpost.o.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/mod/sumversion.o"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/scripts/mod/sumversion.o.d" "-MT" "${nocturne_host_i10_root}/scripts/mod/sumversion.o" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${nocturne_host_i10_root}/scripts/mod" "-I" "${KERNEL_GENERATED_ROOT}/scripts/mod" "-c" "-o" "${nocturne_host_i10_root}/scripts/mod/sumversion.o" "${KERNEL_SOURCE}/scripts/mod/sumversion.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/scripts/mod/sumversion.c" "${KERNEL_SOURCE}/scripts/include/xalloc.h" "${KERNEL_SOURCE}/scripts/mod/modpost.h" "${KERNEL_SOURCE}/include/linux/module_symbol.h" "${KERNEL_SOURCE}/scripts/include/list_types.h" "${nocturne_host_i10_root}/scripts/mod/elfconfig.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 scripts/mod/sumversion.o"
+    DEPFILE "${nocturne_host_i10_root}/scripts/mod/sumversion.o.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/mod/symsearch.o"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/scripts/mod/symsearch.o.d" "-MT" "${nocturne_host_i10_root}/scripts/mod/symsearch.o" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${nocturne_host_i10_root}/scripts/mod" "-I" "${KERNEL_GENERATED_ROOT}/scripts/mod" "-c" "-o" "${nocturne_host_i10_root}/scripts/mod/symsearch.o" "${KERNEL_SOURCE}/scripts/mod/symsearch.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/scripts/mod/symsearch.c" "${KERNEL_SOURCE}/scripts/include/xalloc.h" "${KERNEL_SOURCE}/scripts/mod/modpost.h" "${KERNEL_SOURCE}/include/linux/module_symbol.h" "${KERNEL_SOURCE}/scripts/include/list_types.h" "${nocturne_host_i10_root}/scripts/mod/elfconfig.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 scripts/mod/symsearch.o"
+    DEPFILE "${nocturne_host_i10_root}/scripts/mod/symsearch.o.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/selinux/mdp/mdp"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/scripts/selinux/mdp/mdp.d" "-MT" "${nocturne_host_i10_root}/scripts/selinux/mdp/mdp" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I${KERNEL_SOURCE}/include" "-I${KERNEL_SOURCE}/security/selinux/include" "-I${KERNEL_GENERATED_ROOT}/./include" "-I" "${KERNEL_GENERATED_ROOT}/scripts/selinux/mdp" "-o" "${nocturne_host_i10_root}/scripts/selinux/mdp/mdp" "${KERNEL_SOURCE}/scripts/selinux/mdp/mdp.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/scripts/selinux/mdp/mdp.c" "${KERNEL_SOURCE}/include/linux/kconfig.h" "${KERNEL_SOURCE}/security/selinux/include/classmap.h" "${KERNEL_SOURCE}/security/selinux/include/initial_sid_to_string.h" "${KERNEL_SOURCE}/security/selinux/include/policycap_names.h" "${KERNEL_SOURCE}/security/selinux/include/policycap.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 scripts/selinux/mdp/mdp"
+    DEPFILE "${nocturne_host_i10_root}/scripts/selinux/mdp/mdp.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/sign-file"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/scripts/sign-file.d" "-MT" "${nocturne_host_i10_root}/scripts/sign-file" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I${KERNEL_SOURCE}/tools/include/uapi/" "-I" "${KERNEL_GENERATED_ROOT}/scripts" "-o" "${nocturne_host_i10_root}/scripts/sign-file" "${KERNEL_SOURCE}/scripts/sign-file.c" "-lcrypto"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/scripts/sign-file.c" "${KERNEL_SOURCE}/scripts/ssl-common.h" "${KERNEL_SOURCE}/tools/include/uapi/linux/module_signature.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 scripts/sign-file"
+    DEPFILE "${nocturne_host_i10_root}/scripts/sign-file.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/sorttable"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-o" "${nocturne_host_i10_root}/scripts/sorttable" "${nocturne_host_i10_root}/scripts/sorttable.o" "${nocturne_host_i10_root}/scripts/elf-parse.o" "-lpthread"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${nocturne_host_i10_root}/scripts/sorttable.o" "${nocturne_host_i10_root}/scripts/elf-parse.o"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-LINK scripts/sorttable"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/sorttable.o"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/scripts/sorttable.o.d" "-MT" "${nocturne_host_i10_root}/scripts/sorttable.o" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I${KERNEL_SOURCE}/tools/include" "-I${KERNEL_SOURCE}/tools/arch/x86/include" "-DUNWINDER_ORC_ENABLED" "-DMCOUNT_SORT_ENABLED" "-I" "${KERNEL_GENERATED_ROOT}/scripts" "-c" "-o" "${nocturne_host_i10_root}/scripts/sorttable.o" "${KERNEL_SOURCE}/scripts/sorttable.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/scripts/sorttable.c" "${KERNEL_SOURCE}/scripts/elf-parse.h" "${KERNEL_SOURCE}/tools/include/tools/be_byteshift.h" "${KERNEL_SOURCE}/tools/include/tools/le_byteshift.h" "${KERNEL_SOURCE}/tools/arch/x86/include/asm/orc_types.h" "${KERNEL_SOURCE}/tools/include/linux/types.h" "${KERNEL_SOURCE}/tools/include/linux/compiler.h" "${KERNEL_SOURCE}/tools/include/linux/compiler_types.h" "${KERNEL_SOURCE}/tools/include/linux/compiler-context-analysis.h" "${KERNEL_SOURCE}/tools/include/linux/compiler-gcc.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 scripts/sorttable.o"
+    DEPFILE "${nocturne_host_i10_root}/scripts/sorttable.o.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/tracepoint-update"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-o" "${nocturne_host_i10_root}/scripts/tracepoint-update" "${nocturne_host_i10_root}/scripts/tracepoint-update.o" "${nocturne_host_i10_root}/scripts/elf-parse.o"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${nocturne_host_i10_root}/scripts/tracepoint-update.o" "${nocturne_host_i10_root}/scripts/elf-parse.o"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-LINK scripts/tracepoint-update"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/scripts/tracepoint-update.o"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/scripts/tracepoint-update.o.d" "-MT" "${nocturne_host_i10_root}/scripts/tracepoint-update.o" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I${KERNEL_SOURCE}/tools/include" "-I" "${KERNEL_GENERATED_ROOT}/scripts" "-c" "-o" "${nocturne_host_i10_root}/scripts/tracepoint-update.o" "${KERNEL_SOURCE}/scripts/tracepoint-update.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/scripts/tracepoint-update.c" "${KERNEL_SOURCE}/scripts/elf-parse.h" "${KERNEL_SOURCE}/tools/include/tools/be_byteshift.h" "${KERNEL_SOURCE}/tools/include/tools/le_byteshift.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 scripts/tracepoint-update.o"
+    DEPFILE "${nocturne_host_i10_root}/scripts/tracepoint-update.o.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/security/selinux/genheaders"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/security/selinux/genheaders.d" "-MT" "${nocturne_host_i10_root}/security/selinux/genheaders" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I${KERNEL_SOURCE}/security/selinux/include" "-I" "${KERNEL_GENERATED_ROOT}/security/selinux" "-o" "${nocturne_host_i10_root}/security/selinux/genheaders" "${KERNEL_SOURCE}/security/selinux/genheaders.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/security/selinux/genheaders.c" "${KERNEL_SOURCE}/security/selinux/include/classmap.h" "${KERNEL_SOURCE}/security/selinux/include/initial_sid_to_string.h" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 security/selinux/genheaders"
+    DEPFILE "${nocturne_host_i10_root}/security/selinux/genheaders.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/usr/gen_init_cpio"
+    COMMAND "${KERNEL_CC}" "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-MD" "-MF" "${nocturne_host_i10_root}/usr/gen_init_cpio.d" "-MT" "${nocturne_host_i10_root}/usr/gen_init_cpio" "-Wall" "-Wmissing-prototypes" "-Wstrict-prototypes" "-O2" "-fomit-frame-pointer" "-std=c23" "-D_DEFAULT_SOURCE" "-I" "${KERNEL_SOURCE}/scripts/include" "-I" "${KERNEL_GENERATED_ROOT}/usr" "-o" "${nocturne_host_i10_root}/usr/gen_init_cpio" "${KERNEL_SOURCE}/usr/gen_init_cpio.c"
+    DEPENDS "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}" "${KERNEL_SYSTEM_AS}" "@N_HOST_BIN@/ld" "${KERNEL_SOURCE}/usr/gen_init_cpio.c" "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 HOST-C23 usr/gen_init_cpio"
+    DEPFILE "${nocturne_host_i10_root}/usr/gen_init_cpio.d"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/crypto/asymmetric_keys/mscode.asn1.c" "${nocturne_host_i10_root}/crypto/asymmetric_keys/mscode.asn1.h"
+    COMMAND "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/crypto/asymmetric_keys/mscode.asn1" "crypto/asymmetric_keys/mscode.asn1.c" "crypto/asymmetric_keys/mscode.asn1.h"
+    DEPENDS "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/crypto/asymmetric_keys/mscode.asn1"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE crypto/asymmetric_keys/mscode.asn1.c"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/crypto/asymmetric_keys/pkcs7.asn1.c" "${nocturne_host_i10_root}/crypto/asymmetric_keys/pkcs7.asn1.h"
+    COMMAND "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/crypto/asymmetric_keys/pkcs7.asn1" "crypto/asymmetric_keys/pkcs7.asn1.c" "crypto/asymmetric_keys/pkcs7.asn1.h"
+    DEPENDS "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/crypto/asymmetric_keys/pkcs7.asn1"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE crypto/asymmetric_keys/pkcs7.asn1.c"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/crypto/asymmetric_keys/pkcs8.asn1.c" "${nocturne_host_i10_root}/crypto/asymmetric_keys/pkcs8.asn1.h"
+    COMMAND "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/crypto/asymmetric_keys/pkcs8.asn1" "crypto/asymmetric_keys/pkcs8.asn1.c" "crypto/asymmetric_keys/pkcs8.asn1.h"
+    DEPENDS "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/crypto/asymmetric_keys/pkcs8.asn1"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE crypto/asymmetric_keys/pkcs8.asn1.c"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/crypto/asymmetric_keys/x509.asn1.c" "${nocturne_host_i10_root}/crypto/asymmetric_keys/x509.asn1.h"
+    COMMAND "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/crypto/asymmetric_keys/x509.asn1" "crypto/asymmetric_keys/x509.asn1.c" "crypto/asymmetric_keys/x509.asn1.h"
+    DEPENDS "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/crypto/asymmetric_keys/x509.asn1"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE crypto/asymmetric_keys/x509.asn1.c"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/crypto/asymmetric_keys/x509_akid.asn1.c" "${nocturne_host_i10_root}/crypto/asymmetric_keys/x509_akid.asn1.h"
+    COMMAND "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/crypto/asymmetric_keys/x509_akid.asn1" "crypto/asymmetric_keys/x509_akid.asn1.c" "crypto/asymmetric_keys/x509_akid.asn1.h"
+    DEPENDS "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/crypto/asymmetric_keys/x509_akid.asn1"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE crypto/asymmetric_keys/x509_akid.asn1.c"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/crypto/ecdsasignature.asn1.c" "${nocturne_host_i10_root}/crypto/ecdsasignature.asn1.h"
+    COMMAND "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/crypto/ecdsasignature.asn1" "crypto/ecdsasignature.asn1.c" "crypto/ecdsasignature.asn1.h"
+    DEPENDS "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/crypto/ecdsasignature.asn1"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE crypto/ecdsasignature.asn1.c"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/crypto/ecrdsa_params.asn1.c" "${nocturne_host_i10_root}/crypto/ecrdsa_params.asn1.h"
+    COMMAND "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/crypto/ecrdsa_params.asn1" "crypto/ecrdsa_params.asn1.c" "crypto/ecrdsa_params.asn1.h"
+    DEPENDS "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/crypto/ecrdsa_params.asn1"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE crypto/ecrdsa_params.asn1.c"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/crypto/ecrdsa_pub_key.asn1.c" "${nocturne_host_i10_root}/crypto/ecrdsa_pub_key.asn1.h"
+    COMMAND "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/crypto/ecrdsa_pub_key.asn1" "crypto/ecrdsa_pub_key.asn1.c" "crypto/ecrdsa_pub_key.asn1.h"
+    DEPENDS "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/crypto/ecrdsa_pub_key.asn1"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE crypto/ecrdsa_pub_key.asn1.c"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/crypto/rsaprivkey.asn1.c" "${nocturne_host_i10_root}/crypto/rsaprivkey.asn1.h"
+    COMMAND "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/crypto/rsaprivkey.asn1" "crypto/rsaprivkey.asn1.c" "crypto/rsaprivkey.asn1.h"
+    DEPENDS "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/crypto/rsaprivkey.asn1"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE crypto/rsaprivkey.asn1.c"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/crypto/rsapubkey.asn1.c" "${nocturne_host_i10_root}/crypto/rsapubkey.asn1.h"
+    COMMAND "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/crypto/rsapubkey.asn1" "crypto/rsapubkey.asn1.c" "crypto/rsapubkey.asn1.h"
+    DEPENDS "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/crypto/rsapubkey.asn1"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE crypto/rsapubkey.asn1.c"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/drivers/tty/vt/consolemap_deftbl.c"
+    COMMAND "${nocturne_host_i10_root}/drivers/tty/vt/conmakehash" "${KERNEL_SOURCE}/drivers/tty/vt/cp437.uni" > "drivers/tty/vt/consolemap_deftbl.c"
+    DEPENDS "${nocturne_host_i10_root}/drivers/tty/vt/conmakehash" "${KERNEL_SOURCE}/drivers/tty/vt/cp437.uni"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE drivers/tty/vt/consolemap_deftbl.c"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/fs/smb/client/cifs_spnego_negtokeninit.asn1.c" "${nocturne_host_i10_root}/fs/smb/client/cifs_spnego_negtokeninit.asn1.h"
+    COMMAND "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/fs/smb/client/cifs_spnego_negtokeninit.asn1" "fs/smb/client/cifs_spnego_negtokeninit.asn1.c" "fs/smb/client/cifs_spnego_negtokeninit.asn1.h"
+    DEPENDS "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/fs/smb/client/cifs_spnego_negtokeninit.asn1"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE fs/smb/client/cifs_spnego_negtokeninit.asn1.c"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/fs/smb/server/ksmbd_spnego_negtokeninit.asn1.c" "${nocturne_host_i10_root}/fs/smb/server/ksmbd_spnego_negtokeninit.asn1.h"
+    COMMAND "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/fs/smb/server/ksmbd_spnego_negtokeninit.asn1" "fs/smb/server/ksmbd_spnego_negtokeninit.asn1.c" "fs/smb/server/ksmbd_spnego_negtokeninit.asn1.h"
+    DEPENDS "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/fs/smb/server/ksmbd_spnego_negtokeninit.asn1"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE fs/smb/server/ksmbd_spnego_negtokeninit.asn1.c"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/fs/smb/server/ksmbd_spnego_negtokentarg.asn1.c" "${nocturne_host_i10_root}/fs/smb/server/ksmbd_spnego_negtokentarg.asn1.h"
+    COMMAND "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/fs/smb/server/ksmbd_spnego_negtokentarg.asn1" "fs/smb/server/ksmbd_spnego_negtokentarg.asn1.c" "fs/smb/server/ksmbd_spnego_negtokentarg.asn1.h"
+    DEPENDS "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/fs/smb/server/ksmbd_spnego_negtokentarg.asn1"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE fs/smb/server/ksmbd_spnego_negtokentarg.asn1.c"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/lib/raid/raid6/tables.c"
+    COMMAND "${nocturne_host_i10_root}/lib/raid/raid6/mktables" > "lib/raid/raid6/tables.c"
+    DEPENDS "${nocturne_host_i10_root}/lib/raid/raid6/mktables"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE lib/raid/raid6/tables.c"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/net/ipv4/netfilter/nf_nat_snmp_basic.asn1.c" "${nocturne_host_i10_root}/net/ipv4/netfilter/nf_nat_snmp_basic.asn1.h"
+    COMMAND "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/net/ipv4/netfilter/nf_nat_snmp_basic.asn1" "net/ipv4/netfilter/nf_nat_snmp_basic.asn1.c" "net/ipv4/netfilter/nf_nat_snmp_basic.asn1.h"
+    DEPENDS "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/net/ipv4/netfilter/nf_nat_snmp_basic.asn1"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE net/ipv4/netfilter/nf_nat_snmp_basic.asn1.c"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/security/ipe/boot_policy.c"
+    COMMAND "${nocturne_host_i10_root}/scripts/ipe/polgen/polgen" "security/ipe/boot_policy.c"
+    DEPENDS "${nocturne_host_i10_root}/scripts/ipe/polgen/polgen"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE security/ipe/boot_policy.c"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/security/keys/trusted-keys/tpm2key.asn1.c" "${nocturne_host_i10_root}/security/keys/trusted-keys/tpm2key.asn1.h"
+    COMMAND "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/security/keys/trusted-keys/tpm2key.asn1" "security/keys/trusted-keys/tpm2key.asn1.c" "security/keys/trusted-keys/tpm2key.asn1.h"
+    DEPENDS "${nocturne_host_i10_root}/scripts/asn1_compiler" "${KERNEL_SOURCE}/security/keys/trusted-keys/tpm2key.asn1"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE security/keys/trusted-keys/tpm2key.asn1.c"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/cayman_reg_safe.h"
+    COMMAND "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable" "${KERNEL_SOURCE}/drivers/gpu/drm/radeon/reg_srcs/cayman" > "drivers/gpu/drm/radeon/cayman_reg_safe.h"
+    DEPENDS "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable" "${KERNEL_SOURCE}/drivers/gpu/drm/radeon/reg_srcs/cayman"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE drivers/gpu/drm/radeon/cayman_reg_safe.h"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/evergreen_reg_safe.h"
+    COMMAND "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable" "${KERNEL_SOURCE}/drivers/gpu/drm/radeon/reg_srcs/evergreen" > "drivers/gpu/drm/radeon/evergreen_reg_safe.h"
+    DEPENDS "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable" "${KERNEL_SOURCE}/drivers/gpu/drm/radeon/reg_srcs/evergreen"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE drivers/gpu/drm/radeon/evergreen_reg_safe.h"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/r100_reg_safe.h"
+    COMMAND "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable" "${KERNEL_SOURCE}/drivers/gpu/drm/radeon/reg_srcs/r100" > "drivers/gpu/drm/radeon/r100_reg_safe.h"
+    DEPENDS "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable" "${KERNEL_SOURCE}/drivers/gpu/drm/radeon/reg_srcs/r100"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE drivers/gpu/drm/radeon/r100_reg_safe.h"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/r200_reg_safe.h"
+    COMMAND "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable" "${KERNEL_SOURCE}/drivers/gpu/drm/radeon/reg_srcs/r200" > "drivers/gpu/drm/radeon/r200_reg_safe.h"
+    DEPENDS "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable" "${KERNEL_SOURCE}/drivers/gpu/drm/radeon/reg_srcs/r200"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE drivers/gpu/drm/radeon/r200_reg_safe.h"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/r300_reg_safe.h"
+    COMMAND "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable" "${KERNEL_SOURCE}/drivers/gpu/drm/radeon/reg_srcs/r300" > "drivers/gpu/drm/radeon/r300_reg_safe.h"
+    DEPENDS "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable" "${KERNEL_SOURCE}/drivers/gpu/drm/radeon/reg_srcs/r300"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE drivers/gpu/drm/radeon/r300_reg_safe.h"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/r420_reg_safe.h"
+    COMMAND "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable" "${KERNEL_SOURCE}/drivers/gpu/drm/radeon/reg_srcs/r420" > "drivers/gpu/drm/radeon/r420_reg_safe.h"
+    DEPENDS "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable" "${KERNEL_SOURCE}/drivers/gpu/drm/radeon/reg_srcs/r420"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE drivers/gpu/drm/radeon/r420_reg_safe.h"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/r600_reg_safe.h"
+    COMMAND "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable" "${KERNEL_SOURCE}/drivers/gpu/drm/radeon/reg_srcs/r600" > "drivers/gpu/drm/radeon/r600_reg_safe.h"
+    DEPENDS "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable" "${KERNEL_SOURCE}/drivers/gpu/drm/radeon/reg_srcs/r600"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE drivers/gpu/drm/radeon/r600_reg_safe.h"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/rn50_reg_safe.h"
+    COMMAND "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable" "${KERNEL_SOURCE}/drivers/gpu/drm/radeon/reg_srcs/rn50" > "drivers/gpu/drm/radeon/rn50_reg_safe.h"
+    DEPENDS "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable" "${KERNEL_SOURCE}/drivers/gpu/drm/radeon/reg_srcs/rn50"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE drivers/gpu/drm/radeon/rn50_reg_safe.h"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/rs600_reg_safe.h"
+    COMMAND "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable" "${KERNEL_SOURCE}/drivers/gpu/drm/radeon/reg_srcs/rs600" > "drivers/gpu/drm/radeon/rs600_reg_safe.h"
+    DEPENDS "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable" "${KERNEL_SOURCE}/drivers/gpu/drm/radeon/reg_srcs/rs600"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE drivers/gpu/drm/radeon/rs600_reg_safe.h"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/rv515_reg_safe.h"
+    COMMAND "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable" "${KERNEL_SOURCE}/drivers/gpu/drm/radeon/reg_srcs/rv515" > "drivers/gpu/drm/radeon/rv515_reg_safe.h"
+    DEPENDS "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable" "${KERNEL_SOURCE}/drivers/gpu/drm/radeon/reg_srcs/rv515"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE drivers/gpu/drm/radeon/rv515_reg_safe.h"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/arch/x86/boot/cpustr.h"
+    COMMAND "${nocturne_host_i10_root}/arch/x86/boot/mkcpustr" > "arch/x86/boot/cpustr.h"
+    DEPENDS "${nocturne_host_i10_root}/arch/x86/boot/mkcpustr"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE arch/x86/boot/cpustr.h"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/certs/x509_certificate_list"
+    COMMAND "${nocturne_host_i10_root}/certs/extract-cert" "" "certs/x509_certificate_list"
+    DEPENDS "${nocturne_host_i10_root}/certs/extract-cert"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE certs/x509_certificate_list"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/certs/x509_revocation_list"
+    COMMAND "${nocturne_host_i10_root}/certs/extract-cert" "" "certs/x509_revocation_list"
+    DEPENDS "${nocturne_host_i10_root}/certs/extract-cert"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE certs/x509_revocation_list"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/security/selinux/flask.h" "${nocturne_host_i10_root}/security/selinux/av_permissions.h"
+    COMMAND "${nocturne_host_i10_root}/security/selinux/genheaders" "security/selinux/flask.h" "security/selinux/av_permissions.h"
+    DEPENDS "${nocturne_host_i10_root}/security/selinux/genheaders"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE security/selinux/flask.h"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/lib/crc/crc32table.h"
+    COMMAND "${nocturne_host_i10_root}/lib/crc/gen_crc32table" > "lib/crc/crc32table.h"
+    DEPENDS "${nocturne_host_i10_root}/lib/crc/gen_crc32table"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE lib/crc/crc32table.h"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/lib/crc/crc64table.h"
+    COMMAND "${nocturne_host_i10_root}/lib/crc/gen_crc64table" > "lib/crc/crc64table.h"
+    DEPENDS "${nocturne_host_i10_root}/lib/crc/gen_crc64table"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE lib/crc/crc64table.h"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/drivers/gpu/drm/xe/generated/xe_wa_oob.c" "${nocturne_host_i10_root}/drivers/gpu/drm/xe/generated/xe_wa_oob.h"
+    COMMAND "${nocturne_host_i10_root}/drivers/gpu/drm/xe/xe_gen_wa_oob" "${KERNEL_SOURCE}/drivers/gpu/drm/xe/xe_wa_oob.rules" "drivers/gpu/drm/xe/generated/xe_wa_oob.c" "drivers/gpu/drm/xe/generated/xe_wa_oob.h"
+    DEPENDS "${nocturne_host_i10_root}/drivers/gpu/drm/xe/xe_gen_wa_oob" "${KERNEL_SOURCE}/drivers/gpu/drm/xe/xe_wa_oob.rules"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE drivers/gpu/drm/xe/generated/xe_wa_oob.c"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/drivers/gpu/drm/xe/generated/xe_device_wa_oob.c" "${nocturne_host_i10_root}/drivers/gpu/drm/xe/generated/xe_device_wa_oob.h"
+    COMMAND "${nocturne_host_i10_root}/drivers/gpu/drm/xe/xe_gen_wa_oob" "${KERNEL_SOURCE}/drivers/gpu/drm/xe/xe_device_wa_oob.rules" "drivers/gpu/drm/xe/generated/xe_device_wa_oob.c" "drivers/gpu/drm/xe/generated/xe_device_wa_oob.h"
+    DEPENDS "${nocturne_host_i10_root}/drivers/gpu/drm/xe/xe_gen_wa_oob" "${KERNEL_SOURCE}/drivers/gpu/drm/xe/xe_device_wa_oob.rules"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE drivers/gpu/drm/xe/generated/xe_device_wa_oob.c"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/drivers/accessibility/speakup/speakupmap.h"
+    COMMAND "${nocturne_host_i10_root}/drivers/accessibility/speakup/genmap" "${KERNEL_SOURCE}/drivers/accessibility/speakup/speakupmap.map" > "drivers/accessibility/speakup/speakupmap.h"
+    DEPENDS "${nocturne_host_i10_root}/drivers/accessibility/speakup/genmap" "${KERNEL_SOURCE}/drivers/accessibility/speakup/speakupmap.map"
+    WORKING_DIRECTORY "${nocturne_host_i10_root}"
+    COMMENT "I10 PRODUCE drivers/accessibility/speakup/speakupmap.h"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/arch/x86/boot/compressed/piggy.S"
+    COMMAND "${nocturne_host_i10_root}/arch/x86/boot/compressed/mkpiggy" "arch/x86/boot/compressed/vmlinux.bin.zst" > "${nocturne_host_i10_root}/arch/x86/boot/compressed/piggy.S"
+    DEPENDS "${nocturne_host_i10_root}/arch/x86/boot/compressed/mkpiggy" "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/boot/compressed/vmlinux.bin.zst"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    COMMENT "I10 PRODUCE arch/x86/boot/compressed/piggy.S"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/arch/x86/boot/compressed/vmlinux.relocs"
+    COMMAND "${nocturne_host_i10_root}/arch/x86/tools/relocs" "vmlinux.unstripped" > "${nocturne_host_i10_root}/arch/x86/boot/compressed/vmlinux.relocs"
+    DEPENDS "${nocturne_host_i10_root}/arch/x86/tools/relocs" "${CMAKE_CURRENT_BINARY_DIR}/vmlinux.unstripped"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    COMMENT "I10 PRODUCE arch/x86/boot/compressed/vmlinux.relocs"
+    VERBATIM)
+
+add_custom_command(OUTPUT "${nocturne_host_i10_root}/arch/x86/entry/vdso/vdso64/vdso64-image.c"
+    COMMAND "${nocturne_host_i10_root}/arch/x86/tools/vdso2c" "arch/x86/entry/vdso/vdso64/vdso64.so.dbg" "arch/x86/entry/vdso/vdso64/vdso64.so" "${nocturne_host_i10_root}/arch/x86/entry/vdso/vdso64/vdso64-image.c"
+    DEPENDS "${nocturne_host_i10_root}/arch/x86/tools/vdso2c" "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/entry/vdso/vdso64/vdso64.so.dbg" "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/entry/vdso/vdso64/vdso64.so"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    COMMENT "I10 PRODUCE arch/x86/entry/vdso/vdso64/vdso64-image.c"
+    VERBATIM)
+add_custom_target(kernel_i10_host_tools DEPENDS
+    "${nocturne_host_i10_root}/arch/x86/boot/compressed/mkpiggy"
+    "${nocturne_host_i10_root}/arch/x86/boot/mkcpustr"
+    "${nocturne_host_i10_root}/arch/x86/tools/insn_decoder_test"
+    "${nocturne_host_i10_root}/arch/x86/tools/insn_sanity"
+    "${nocturne_host_i10_root}/arch/x86/tools/relocs"
+    "${nocturne_host_i10_root}/arch/x86/tools/vdso2c"
+    "${nocturne_host_i10_root}/certs/extract-cert"
+    "${nocturne_host_i10_root}/drivers/accessibility/speakup/genmap"
+    "${nocturne_host_i10_root}/drivers/accessibility/speakup/makemapdata"
+    "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/mkregtable"
+    "${nocturne_host_i10_root}/drivers/gpu/drm/xe/xe_gen_wa_oob"
+    "${nocturne_host_i10_root}/drivers/tty/vt/conmakehash"
+    "${nocturne_host_i10_root}/lib/crc/gen_crc32table"
+    "${nocturne_host_i10_root}/lib/crc/gen_crc64table"
+    "${nocturne_host_i10_root}/lib/raid/raid6/mktables"
+    "${nocturne_host_i10_root}/scripts/asn1_compiler"
+    "${nocturne_host_i10_root}/scripts/ipe/polgen/polgen"
+    "${nocturne_host_i10_root}/scripts/kallsyms"
+    "${nocturne_host_i10_root}/scripts/kconfig/conf"
+    "${nocturne_host_i10_root}/scripts/mod/mk_elfconfig"
+    "${nocturne_host_i10_root}/scripts/mod/modpost"
+    "${nocturne_host_i10_root}/scripts/selinux/mdp/mdp"
+    "${nocturne_host_i10_root}/scripts/sign-file"
+    "${nocturne_host_i10_root}/scripts/sorttable"
+    "${nocturne_host_i10_root}/scripts/tracepoint-update"
+    "${nocturne_host_i10_root}/security/selinux/genheaders"
+    "${nocturne_host_i10_root}/usr/gen_init_cpio"
+)
+add_custom_target(kernel_i10_producer_checks DEPENDS
+    "${nocturne_host_i10_root}/arch/x86/boot/compressed/piggy.S"
+    "${nocturne_host_i10_root}/arch/x86/boot/compressed/vmlinux.relocs"
+    "${nocturne_host_i10_root}/arch/x86/boot/cpustr.h"
+    "${nocturne_host_i10_root}/arch/x86/entry/vdso/vdso64/vdso64-image.c"
+    "${nocturne_host_i10_root}/certs/x509_certificate_list"
+    "${nocturne_host_i10_root}/certs/x509_revocation_list"
+    "${nocturne_host_i10_root}/crypto/asymmetric_keys/mscode.asn1.c"
+    "${nocturne_host_i10_root}/crypto/asymmetric_keys/mscode.asn1.h"
+    "${nocturne_host_i10_root}/crypto/asymmetric_keys/pkcs7.asn1.c"
+    "${nocturne_host_i10_root}/crypto/asymmetric_keys/pkcs7.asn1.h"
+    "${nocturne_host_i10_root}/crypto/asymmetric_keys/pkcs8.asn1.c"
+    "${nocturne_host_i10_root}/crypto/asymmetric_keys/pkcs8.asn1.h"
+    "${nocturne_host_i10_root}/crypto/asymmetric_keys/x509.asn1.c"
+    "${nocturne_host_i10_root}/crypto/asymmetric_keys/x509.asn1.h"
+    "${nocturne_host_i10_root}/crypto/asymmetric_keys/x509_akid.asn1.c"
+    "${nocturne_host_i10_root}/crypto/asymmetric_keys/x509_akid.asn1.h"
+    "${nocturne_host_i10_root}/crypto/ecdsasignature.asn1.c"
+    "${nocturne_host_i10_root}/crypto/ecdsasignature.asn1.h"
+    "${nocturne_host_i10_root}/crypto/ecrdsa_params.asn1.c"
+    "${nocturne_host_i10_root}/crypto/ecrdsa_params.asn1.h"
+    "${nocturne_host_i10_root}/crypto/ecrdsa_pub_key.asn1.c"
+    "${nocturne_host_i10_root}/crypto/ecrdsa_pub_key.asn1.h"
+    "${nocturne_host_i10_root}/crypto/rsaprivkey.asn1.c"
+    "${nocturne_host_i10_root}/crypto/rsaprivkey.asn1.h"
+    "${nocturne_host_i10_root}/crypto/rsapubkey.asn1.c"
+    "${nocturne_host_i10_root}/crypto/rsapubkey.asn1.h"
+    "${nocturne_host_i10_root}/drivers/accessibility/speakup/speakupmap.h"
+    "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/cayman_reg_safe.h"
+    "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/evergreen_reg_safe.h"
+    "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/r100_reg_safe.h"
+    "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/r200_reg_safe.h"
+    "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/r300_reg_safe.h"
+    "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/r420_reg_safe.h"
+    "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/r600_reg_safe.h"
+    "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/rn50_reg_safe.h"
+    "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/rs600_reg_safe.h"
+    "${nocturne_host_i10_root}/drivers/gpu/drm/radeon/rv515_reg_safe.h"
+    "${nocturne_host_i10_root}/drivers/gpu/drm/xe/generated/xe_device_wa_oob.c"
+    "${nocturne_host_i10_root}/drivers/gpu/drm/xe/generated/xe_device_wa_oob.h"
+    "${nocturne_host_i10_root}/drivers/gpu/drm/xe/generated/xe_wa_oob.c"
+    "${nocturne_host_i10_root}/drivers/gpu/drm/xe/generated/xe_wa_oob.h"
+    "${nocturne_host_i10_root}/drivers/tty/vt/consolemap_deftbl.c"
+    "${nocturne_host_i10_root}/fs/smb/client/cifs_spnego_negtokeninit.asn1.c"
+    "${nocturne_host_i10_root}/fs/smb/client/cifs_spnego_negtokeninit.asn1.h"
+    "${nocturne_host_i10_root}/fs/smb/server/ksmbd_spnego_negtokeninit.asn1.c"
+    "${nocturne_host_i10_root}/fs/smb/server/ksmbd_spnego_negtokeninit.asn1.h"
+    "${nocturne_host_i10_root}/fs/smb/server/ksmbd_spnego_negtokentarg.asn1.c"
+    "${nocturne_host_i10_root}/fs/smb/server/ksmbd_spnego_negtokentarg.asn1.h"
+    "${nocturne_host_i10_root}/lib/crc/crc32table.h"
+    "${nocturne_host_i10_root}/lib/crc/crc64table.h"
+    "${nocturne_host_i10_root}/lib/raid/raid6/tables.c"
+    "${nocturne_host_i10_root}/net/ipv4/netfilter/nf_nat_snmp_basic.asn1.c"
+    "${nocturne_host_i10_root}/net/ipv4/netfilter/nf_nat_snmp_basic.asn1.h"
+    "${nocturne_host_i10_root}/scripts/kconfig/lexer.lex.c"
+    "${nocturne_host_i10_root}/scripts/kconfig/parser.tab.c"
+    "${nocturne_host_i10_root}/scripts/kconfig/parser.tab.h"
+    "${nocturne_host_i10_root}/scripts/mod/elfconfig.h"
+    "${nocturne_host_i10_root}/security/ipe/boot_policy.c"
+    "${nocturne_host_i10_root}/security/keys/trusted-keys/tpm2key.asn1.c"
+    "${nocturne_host_i10_root}/security/keys/trusted-keys/tpm2key.asn1.h"
+    "${nocturne_host_i10_root}/security/selinux/av_permissions.h"
+    "${nocturne_host_i10_root}/security/selinux/flask.h"
+)
+unset(nocturne_host_i10_root)

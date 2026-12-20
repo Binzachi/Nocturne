@@ -1,0 +1,3 @@
+8f35a04559e5edc0bfaf065174de600f4e85a170458b946b6ac7d539f200b772  ./arch/x86/include/asm/bitops.h
+6aa6f1023c542278843f44b73c4b67e58d51b6f7bca9d633736cb7e35355f319  ./arch/x86/include/asm/rmwcc.h
+3f059db4a821bf9b833f8b1cc54ed8f7c4575cd7e7cf31043d8a2a758493b19f  ./include/linux/args.h

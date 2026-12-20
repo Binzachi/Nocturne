@@ -1,0 +1,3 @@
+#!@N_HOST_BIN@/env bash
+set -euo pipefail
+@N_GENERATED_ROOT@/arch/x86/tools/relocs --realmode arch/x86/realmode/rm/realmode.elf > arch/x86/realmode/rm/realmode.relocs

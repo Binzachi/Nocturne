@@ -1,0 +1,7 @@
+# Reproduce the retained shipped-certificate concatenation exactly.
+if(NOT DEFINED INPUT1 OR NOT DEFINED INPUT2 OR NOT DEFINED OUTPUT)
+    message(FATAL_ERROR "Missing certificate source/output")
+endif()
+file(READ "${INPUT1}" first)
+file(READ "${INPUT2}" second)
+file(WRITE "${OUTPUT}" "#include \"reg.h\"\nconst u8 shipped_regdb_certs[] = {\n\n${first}${second}};\nunsigned int shipped_regdb_certs_len = sizeof(shipped_regdb_certs);\n")

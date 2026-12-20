@@ -1,0 +1,16 @@
+--- a/drivers/virtio/Kconfig
++++ b/drivers/virtio/Kconfig
+@@ -61,9 +61,11 @@
+ 	  If unsure, say M.
+ 
+ config VIRTIO_PCI_ADMIN_LEGACY
+-	bool
++	bool "Legacy Virtio PCI administration commands"
+ 	depends on VIRTIO_PCI && (X86 || COMPILE_TEST)
+-	default y
++	help
++	  Enable legacy register and queue notification administration
++	  commands for SR-IOV virtual functions.
+ 
+ config VIRTIO_PCI_LEGACY
+ 	bool "Support for legacy virtio draft 0.9.X and older devices"

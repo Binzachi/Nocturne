@@ -1,0 +1,41 @@
+--- a/block/partitions/efi.c
++++ b/block/partitions/efi.c
+@@ -727,6 +727,8 @@
+ 
+ 	for (i = 0; i < le32_to_cpu(gpt->num_partition_entries) && i < state->limit-1; i++) {
+ 		struct partition_meta_info *info;
++		const size_t label_capacity = ARRAY_SIZE(info->volname) - 1;
++		const size_t name_capacity = ARRAY_SIZE(ptes[i].partition_name);
+ 		unsigned label_max;
+ 		u64 start = le64_to_cpu(ptes[i].starting_lba);
+ 		u64 size = le64_to_cpu(ptes[i].ending_lba) -
+@@ -745,8 +747,7 @@
+ 		efi_guid_to_str(&ptes[i].unique_partition_guid, info->uuid);
+ 
+ 		/* Naively convert UTF16-LE to 7 bits. */
+-		label_max = min(ARRAY_SIZE(info->volname) - 1,
+-				ARRAY_SIZE(ptes[i].partition_name));
++		label_max = min(label_capacity, name_capacity);
+ 		utf16_le_to_7bit(ptes[i].partition_name, label_max, info->volname);
+ 		state->parts[i + 1].has_info = true;
+ 	}
+--- a/security/keys/trusted-keys/trusted_tpm2.c
++++ b/security/keys/trusted-keys/trusted_tpm2.c
+@@ -46,14 +46,14 @@
+ 			       asn1_oid_len(tpm2key_oid));
+ 
+ 	if (options->blobauth_len == 0) {
+-		unsigned char bool[3], *w = bool;
++		unsigned char encoded_bool[3], *w = encoded_bool;
+ 		/* tag 0 is emptyAuth */
+-		w = asn1_encode_boolean(w, w + sizeof(bool), true);
++		w = asn1_encode_boolean(w, w + sizeof(encoded_bool), true);
+ 		if (WARN(IS_ERR(w), "BUG: Boolean failed to encode")) {
+ 			ret = PTR_ERR(w);
+ 			goto err;
+ 		}
+-		work = asn1_encode_tag(work, end_work, 0, bool, w - bool);
++		work = asn1_encode_tag(work, end_work, 0, encoded_bool, w - encoded_bool);
+ 	}
+ 
+ 	/*

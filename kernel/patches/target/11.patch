@@ -1,0 +1,123 @@
+--- a/fs/ext4/namei.c
++++ b/fs/ext4/namei.c
+@@ -1523,6 +1523,7 @@
+ {
+ 	struct super_block *sb;
+ 	struct buffer_head *bh_use[NAMEI_RA_SIZE];
++	const size_t bh_capacity = ARRAY_SIZE(bh_use);
+ 	struct buffer_head *bh, *ret = NULL;
+ 	ext4_lblk_t start, block;
+ 	const u8 *name = fname->usr_fname->name;
+@@ -1599,7 +1600,7 @@
+ 				ra_max = start - block;
+ 			else
+ 				ra_max = nblocks - block;
+-			ra_max = min(ra_max, ARRAY_SIZE(bh_use));
++			ra_max = min(ra_max, bh_capacity);
+ 			retval = ext4_bread_batch(dir, block, ra_max,
+ 						  false /* wait */, bh_use);
+ 			if (retval) {
+--- a/fs/ntfs3/index.c
++++ b/fs/ntfs3/index.c
+@@ -763,6 +763,7 @@
+ 	u32 off = le32_to_cpu(hdr->de_off);
+ 	u32 total = le32_to_cpu(hdr->total);
+ 	u16 offs[128];
++	const int offsets_capacity = (int)ARRAY_SIZE(offs);
+ 
+ fill_table:
+ 	if (end > total)
+@@ -804,7 +805,7 @@
+ 				return NULL;
+ 
+ 			max_idx = 0;
+-			table_size = min(table_size * 2, (int)ARRAY_SIZE(offs));
++			table_size = min(table_size * 2, offsets_capacity);
+ 			goto fill_table;
+ 		}
+ 	} else if (diff2 < 0) {
+--- a/fs/proc/base.c
++++ b/fs/proc/base.c
+@@ -3541,7 +3541,7 @@
+ 	rcu_read_lock();
+ 	while (1) {
+ 		it->tgid += 1;
+-		const auto pid = find_ge_pid(it->tgid, it->pid_ns);
++		auto const pid = find_ge_pid(it->tgid, it->pid_ns);
+ 		if (pid) {
+ 			it->tgid = pid_nr_ns(pid, it->pid_ns);
+ 			it->task = pid_task(pid, PIDTYPE_TGID);
+--- a/fs/proc/inode.c
++++ b/fs/proc/inode.c
+@@ -303,7 +303,7 @@
+ 
+ static ssize_t pde_read(struct proc_dir_entry *pde, struct file *file, char __user *buf, size_t count, loff_t *ppos)
+ {
+-	const auto read = pde->proc_ops->proc_read;
++	auto const read = pde->proc_ops->proc_read;
+ 	if (read)
+ 		return read(file, buf, count, ppos);
+ 	return -EIO;
+@@ -325,7 +325,7 @@
+ 
+ static ssize_t pde_write(struct proc_dir_entry *pde, struct file *file, const char __user *buf, size_t count, loff_t *ppos)
+ {
+-	const auto write = pde->proc_ops->proc_write;
++	auto const write = pde->proc_ops->proc_write;
+ 	if (write)
+ 		return write(file, buf, count, ppos);
+ 	return -EIO;
+@@ -347,7 +347,7 @@
+ 
+ static __poll_t pde_poll(struct proc_dir_entry *pde, struct file *file, struct poll_table_struct *pts)
+ {
+-	const auto poll = pde->proc_ops->proc_poll;
++	auto const poll = pde->proc_ops->proc_poll;
+ 	if (poll)
+ 		return poll(file, pts);
+ 	return DEFAULT_POLLMASK;
+@@ -369,7 +369,7 @@
+ 
+ static long pde_ioctl(struct proc_dir_entry *pde, struct file *file, unsigned int cmd, unsigned long arg)
+ {
+-	const auto ioctl = pde->proc_ops->proc_ioctl;
++	auto const ioctl = pde->proc_ops->proc_ioctl;
+ 	if (ioctl)
+ 		return ioctl(file, cmd, arg);
+ 	return -ENOTTY;
+@@ -392,7 +392,7 @@
+ #ifdef CONFIG_COMPAT
+ static long pde_compat_ioctl(struct proc_dir_entry *pde, struct file *file, unsigned int cmd, unsigned long arg)
+ {
+-	const auto compat_ioctl = pde->proc_ops->proc_compat_ioctl;
++	auto const compat_ioctl = pde->proc_ops->proc_compat_ioctl;
+ 	if (compat_ioctl)
+ 		return compat_ioctl(file, cmd, arg);
+ 	return -ENOTTY;
+@@ -414,7 +414,7 @@
+ 
+ static int pde_mmap(struct proc_dir_entry *pde, struct file *file, struct vm_area_struct *vma)
+ {
+-	const auto mmap = pde->proc_ops->proc_mmap;
++	auto const mmap = pde->proc_ops->proc_mmap;
+ 	if (mmap)
+ 		return mmap(file, vma);
+ 	return -EIO;
+@@ -497,7 +497,7 @@
+ 	if (!use_pde(pde))
+ 		return -ENOENT;
+ 
+-	const auto release = pde->proc_ops->proc_release;
++	auto const release = pde->proc_ops->proc_release;
+ 	if (release) {
+ 		pdeo = kmem_cache_alloc(pde_opener_cache, GFP_KERNEL);
+ 		if (!pdeo) {
+@@ -534,7 +534,7 @@
+ 	struct pde_opener *pdeo;
+ 
+ 	if (pde_is_permanent(pde)) {
+-		const auto release = pde->proc_ops->proc_release;
++		auto const release = pde->proc_ops->proc_release;
+ 		if (release)
+ 			return release(inode, file);
+ 		return 0;

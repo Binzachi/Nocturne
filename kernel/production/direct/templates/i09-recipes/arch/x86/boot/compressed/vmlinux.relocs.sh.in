@@ -1,0 +1,3 @@
+#!@N_HOST_BIN@/env bash
+set -euo pipefail
+@N_GENERATED_ROOT@/arch/x86/tools/relocs vmlinux.unstripped > arch/x86/boot/compressed/vmlinux.relocs;@N_GENERATED_ROOT@/arch/x86/tools/relocs --abs-relocs vmlinux.unstripped

@@ -1,0 +1,211 @@
+--- a/arch/x86/include/asm/asm.h
++++ b/arch/x86/include/asm/asm.h
+@@ -118,7 +118,7 @@
+ #ifndef __ASSEMBLER__
+ static __always_inline __pure void *rip_rel_ptr(void *p)
+ {
+-	asm("leaq %c1(%%rip), %0" : "=r"(p) : "i"(p));
++	__asm__("leaq %c1(%%rip), %0" : "=r"(p) : "i"(p));
+ 
+ 	return p;
+ }
+@@ -221,7 +221,7 @@
+  * gets set up by the containing function.  If you forget to do this, objtool
+  * may print a "call without frame pointer save/setup" warning.
+  */
+-register unsigned long current_stack_pointer asm(_ASM_SP);
++register unsigned long current_stack_pointer __asm__(_ASM_SP);
+ #define ASM_CALL_CONSTRAINT "+r" (current_stack_pointer)
+ #endif /* __ASSEMBLER__ */
+ 
+--- a/arch/x86/include/asm/bug.h
++++ b/arch/x86/include/asm/bug.h
+@@ -106,7 +106,7 @@
+ 
+ #else
+ 
+-#define _BUG_FLAGS(cond_str, ins, flags, extra)  asm volatile(ins)
++#define _BUG_FLAGS(cond_str, ins, flags, extra)  __asm__ volatile(ins)
+ 
+ #endif /* CONFIG_GENERIC_BUG */
+ 
+@@ -174,7 +174,7 @@
+ 	int __flags = (flags) | BUGFLAG_WARNING | BUGFLAG_ARGS ;	\
+ 	__WARN_validate_printf(format, ## arg);				\
+ 	static_call_mod(WARN_trap)(__WARN_bug_entry(__flags, format), ## arg); \
+-	asm (""); /* inhibit tail-call optimization */			\
++	__asm__ (""); /* inhibit tail-call optimization */			\
+ } while (0)
+ 
+ #define __WARN_printf(taint, fmt, arg...) \
+--- a/arch/x86/include/asm/ibt.h
++++ b/arch/x86/include/asm/ibt.h
+@@ -49,7 +49,7 @@
+ 	 * Generate ENDBR64 in a way that is sure to not result in
+ 	 * an ENDBR64 instruction as immediate.
+ 	 */
+-	asm ( "mov $~0xfa1e0ff3, %[endbr]\n\t"
++	__asm__ ( "mov $~0xfa1e0ff3, %[endbr]\n\t"
+ 	      "not %[endbr]\n\t"
+ 	       : [endbr] "=&r" (endbr) );
+ 
+--- a/arch/x86/include/asm/jump_label.h
++++ b/arch/x86/include/asm/jump_label.h
+@@ -34,7 +34,7 @@
+ 
+ static __always_inline bool arch_static_branch(struct static_key * const key, const bool branch)
+ {
+-	asm goto(ARCH_STATIC_BRANCH_ASM("%c0 + %c1", "%l[l_yes]")
++	__asm__ goto(ARCH_STATIC_BRANCH_ASM("%c0 + %c1", "%l[l_yes]")
+ 		: :  "i" (key), "i" (branch) : : l_yes);
+ 
+ 	return false;
+@@ -44,7 +44,7 @@
+ 
+ static __always_inline bool arch_static_branch_jump(struct static_key * const key, const bool branch)
+ {
+-	asm goto("1:"
++	__asm__ goto("1:"
+ 		"jmp %l[l_yes]\n\t"
+ 		JUMP_TABLE_ENTRY("%c0 + %c1", "%l[l_yes]")
+ 		: :  "i" (key), "i" (branch) : : l_yes);
+--- a/arch/x86/include/asm/shared/string.h
++++ b/arch/x86/include/asm/shared/string.h
+@@ -6,7 +6,7 @@
+ {
+ 	void *ret = to;
+ 
+-	asm volatile("rep movsb"
++	__asm__ volatile("rep movsb"
+ 		     : "+D" (to), "+S" (from), "+c" (len)
+ 		     : : "memory");
+ 	return ret;
+@@ -16,7 +16,7 @@
+ {
+ 	void *ret = s;
+ 
+-	asm volatile("rep stosb"
++	__asm__ volatile("rep stosb"
+ 		     : "+D" (s), "+c" (n)
+ 		     : "a" ((uint8_t)v)
+ 		     : "memory");
+@@ -41,7 +41,7 @@
+ 	 * On x86 the flag status bits are automatically added to the clobber
+ 	 * set when there are no =@ccXY constraints. Keep it as documentation.
+ 	 */
+-	asm volatile("test %3, %3\n\t"
++	__asm__ volatile("test %3, %3\n\t"
+ 		     "repe cmpsb"
+ 		     : "=@ccnz" (diff), "+D" (s1), "+S" (s2), "+c" (len)
+ 		     : : /* "cc", */ "memory");
+--- a/arch/x86/include/asm/string_64.h
++++ b/arch/x86/include/asm/string_64.h
+@@ -31,8 +31,8 @@
+ #define __HAVE_ARCH_MEMSET16
+ static inline void *memset16(uint16_t *s, uint16_t v, size_t n)
+ {
+-	const auto s0 = s;
+-	asm volatile (
++	uint16_t *const s0 = s;
++	__asm__ volatile (
+ 		"rep stosw"
+ 		: "+D" (s), "+c" (n)
+ 		: "a" (v)
+@@ -44,8 +44,8 @@
+ #define __HAVE_ARCH_MEMSET32
+ static inline void *memset32(uint32_t *s, uint32_t v, size_t n)
+ {
+-	const auto s0 = s;
+-	asm volatile (
++	uint32_t *const s0 = s;
++	__asm__ volatile (
+ 		"rep stosl"
+ 		: "+D" (s), "+c" (n)
+ 		: "a" (v)
+@@ -57,8 +57,8 @@
+ #define __HAVE_ARCH_MEMSET64
+ static inline void *memset64(uint64_t *s, uint64_t v, size_t n)
+ {
+-	const auto s0 = s;
+-	asm volatile (
++	uint64_t *const s0 = s;
++	__asm__ volatile (
+ 		"rep stosq"
+ 		: "+D" (s), "+c" (n)
+ 		: "a" (v)
+@@ -87,14 +87,14 @@
+ 	if (__builtin_constant_p(cnt)) {
+ 		switch (cnt) {
+ 			case 4:
+-				asm ("movntil %1, %0" : "=m"(*(u32 *)dst) : "r"(*(u32 *)src));
++				__asm__ ("movntil %1, %0" : "=m"(*(u32 *)dst) : "r"(*(u32 *)src));
+ 				return;
+ 			case 8:
+-				asm ("movntiq %1, %0" : "=m"(*(u64 *)dst) : "r"(*(u64 *)src));
++				__asm__ ("movntiq %1, %0" : "=m"(*(u64 *)dst) : "r"(*(u64 *)src));
+ 				return;
+ 			case 16:
+-				asm ("movntiq %1, %0" : "=m"(*(u64 *)dst) : "r"(*(u64 *)src));
+-				asm ("movntiq %1, %0" : "=m"(*(u64 *)(dst + 8)) : "r"(*(u64 *)(src + 8)));
++				__asm__ ("movntiq %1, %0" : "=m"(*(u64 *)dst) : "r"(*(u64 *)src));
++				__asm__ ("movntiq %1, %0" : "=m"(*(u64 *)(dst + 8)) : "r"(*(u64 *)(src + 8)));
+ 				return;
+ 		}
+ 	}
+--- a/arch/x86/include/uapi/asm/swab.h
++++ b/arch/x86/include/uapi/asm/swab.h
+@@ -7,7 +7,7 @@
+ 
+ static inline __attribute_const__ __u32 __arch_swab32(__u32 val)
+ {
+-	asm("bswapl %0" : "=r" (val) : "0" (val));
++	__asm__("bswapl %0" : "=r" (val) : "0" (val));
+ 	return val;
+ }
+ #define __arch_swab32 __arch_swab32
+@@ -23,12 +23,12 @@
+ 		__u64 u;
+ 	} v;
+ 	v.u = val;
+-	asm("bswapl %0 ; bswapl %1 ; xchgl %0,%1"
++	__asm__("bswapl %0 ; bswapl %1 ; xchgl %0,%1"
+ 	    : "=r" (v.s.a), "=r" (v.s.b)
+ 	    : "0" (v.s.a), "1" (v.s.b));
+ 	return v.u;
+ #else /* __i386__ */
+-	asm("bswapq %0" : "=r" (val) : "0" (val));
++	__asm__("bswapq %0" : "=r" (val) : "0" (val));
+ 	return val;
+ #endif
+ }
+--- a/include/linux/compiler_types.h
++++ b/include/linux/compiler_types.h
+@@ -597,7 +597,7 @@
+ #endif
+ 
+ #ifdef CONFIG_CC_HAS_ASM_INLINE
+-#define asm_inline __asm__ __inline__
++#define asm_inline __asm__ __inline
+ #else
+ #define asm_inline __asm__
+ #endif
+--- a/include/linux/kbuild.h
++++ b/include/linux/kbuild.h
+@@ -3,14 +3,14 @@
+ #define __LINUX_KBUILD_H
+ 
+ #define DEFINE(sym, val) \
+-	asm volatile("\n.ascii \"->" #sym " %0 " #val "\"" : : "i" (val))
++	__asm__ volatile("\n.ascii \"->" #sym " %0 " #val "\"" : : "i" (val))
+ 
+-#define BLANK() asm volatile("\n.ascii \"->\"" : : )
++#define BLANK() __asm__ volatile("\n.ascii \"->\"" : : )
+ 
+ #define OFFSET(sym, str, mem) \
+ 	DEFINE(sym, offsetof(struct str, mem))
+ 
+ #define COMMENT(x) \
+-	asm volatile("\n.ascii \"->#" x "\"")
++	__asm__ volatile("\n.ascii \"->#" x "\"")
+ 
+ #endif

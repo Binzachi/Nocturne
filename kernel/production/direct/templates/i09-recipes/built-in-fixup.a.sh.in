@@ -1,0 +1,3 @@
+#!@N_HOST_BIN@/env bash
+set -euo pipefail
+rm -f built-in-fixup.a; ar cDPrST built-in-fixup.a built-in.a  lib/lib.a  arch/x86/lib/lib.a; ar mPi $(ar t built-in-fixup.a | sed -n 1p) built-in-fixup.a $(ar t built-in-fixup.a | grep -F -f @N_KERNEL_SOURCE@/scripts/head-object-list.txt)

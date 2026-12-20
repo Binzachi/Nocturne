@@ -1,0 +1,6 @@
+#!@N_HOST_BIN@/env bash
+set -euo pipefail
+ld -o arch/x86/entry/vdso/vdso64/vdso64.so.dbg -shared --hash-style=both --build-id=sha1 --no-undefined --eh-frame-hdr -Bsymbolic -z noexecstack -m elf_x86_64 -soname linux-vdso.so.1 -z max-page-size=4096 -T arch/x86/entry/vdso/vdso64/vdso64.lds arch/x86/entry/vdso/vdso64/note.o arch/x86/entry/vdso/vdso64/vclock_gettime.o arch/x86/entry/vdso/vdso64/vgetcpu.o arch/x86/entry/vdso/vdso64/vgetrandom.o arch/x86/entry/vdso/vdso64/vgetrandom-chacha.o arch/x86/entry/vdso/vdso64/vsgx.o arch/x86/entry/vdso/vdso64/vfutex.o
+readelf -rW arch/x86/entry/vdso/vdso64/vdso64.so.dbg > arch/x86/entry/vdso/vdso64/vdso64.so.dbg.reloc-check
+if grep -v _NONE arch/x86/entry/vdso/vdso64/vdso64.so.dbg.reloc-check | grep " R_\w*_"; then echo "Unexpected VDSO dynamic relocation" >&2; exit 1; fi
+rm -- arch/x86/entry/vdso/vdso64/vdso64.so.dbg.reloc-check

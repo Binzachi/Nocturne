@@ -1,0 +1,160 @@
+--- a/Makefile
++++ b/Makefile
+@@ -812,15 +812,9 @@
+ include $(objtree)/include/config/auto.conf
+ endif
+ 
+-CC_FLAGS_DIALECT := -std=gnu11
++CC_FLAGS_DIALECT := -std=c23
+ # Allow including a tagged struct or union anonymously in another struct/union.
+ CC_FLAGS_DIALECT += $(CONFIG_CC_MS_EXTENSIONS)
+-# Clang enables warnings about GNU and Microsoft extensions by default, disable
+-# them because this is expected with the above options.
+-ifdef CONFIG_CC_IS_CLANG
+-CC_FLAGS_DIALECT += -Wno-gnu
+-CC_FLAGS_DIALECT += -Wno-microsoft-anon-tag
+-endif
+ export CC_FLAGS_DIALECT
+ KBUILD_CFLAGS += $(CC_FLAGS_DIALECT)
+ 
+--- a/include/linux/compiler-gcc.h
++++ b/include/linux/compiler-gcc.h
+@@ -46,7 +46,7 @@
+  *
+  * Adding an empty inline assembly before it works around the problem
+  */
+-#define barrier_before_unreachable() asm volatile("")
++#define barrier_before_unreachable() __asm__ volatile("")
+ 
+ #if defined(CONFIG_ARCH_USE_BUILTIN_BSWAP)
+ #define __HAVE_BUILTIN_BSWAP32__
+--- a/include/linux/compiler_attributes.h
++++ b/include/linux/compiler_attributes.h
+@@ -101,9 +101,9 @@
+  * clang: https://clang.llvm.org/docs/AttributeReference.html#diagnose_as_builtin
+  */
+ #if __has_attribute(__diagnose_as_builtin__)
+-# define __diagnose_as(builtin...)	__attribute__((__diagnose_as_builtin__(builtin)))
+-#else
+-# define __diagnose_as(builtin...)
++# define __diagnose_as(...)	__attribute__((__diagnose_as_builtin__(__VA_ARGS__)))
++#else
++# define __diagnose_as(...)
+ #endif
+ 
+ /*
+@@ -237,7 +237,7 @@
+  *   gcc: https://gcc.gnu.org/onlinedocs/gcc/Common-Attributes.html#index-nonnull
+  * clang: https://clang.llvm.org/docs/AttributeReference.html#nonnull
+  */
+-#define __nonnull_args(x...)		__attribute__((__nonnull__(x)))
++#define __nonnull_args(...)		__attribute__((__nonnull__(__VA_ARGS__)))
+ 
+ /*
+  * Optional: only supported since gcc >= 8
+--- a/include/linux/compiler_types.h
++++ b/include/linux/compiler_types.h
+@@ -16,6 +16,10 @@
+ #define __PASTE(a, b) ___PASTE(a, b)
+ 
+ #ifndef __ASSEMBLY__
++
++#if defined(__KERNEL__) && (!defined(__STDC_VERSION__) || __STDC_VERSION__ != 202311L)
++#error Kernel C compilation requires finalized C23
++#endif
+ 
+ /*
+  * C23 introduces "auto" as a standard way to define type-inferred
+@@ -79,7 +83,7 @@
+ # define __safe
+ # define __private
+ # define ACCESS_PRIVATE(p, member) ((p)->member)
+-# define __builtin_warning(x, y...) (1)
++# define __builtin_warning(x, ...) (1)
+ #endif /* __CHECKER__ */
+ 
+ #ifdef __KERNEL__
+@@ -579,7 +583,7 @@
+  * We do it here by hand, because it doesn't hurt.
+  */
+ #ifndef asm_goto_output
+-#define asm_goto_output(x...) asm volatile goto(x)
++#define asm_goto_output(...) __asm__ volatile goto(__VA_ARGS__)
+ #endif
+ 
+ /*
+@@ -593,9 +597,9 @@
+ #endif
+ 
+ #ifdef CONFIG_CC_HAS_ASM_INLINE
+-#define asm_inline asm __inline
+-#else
+-#define asm_inline asm
++#define asm_inline __asm__ __inline__
++#else
++#define asm_inline __asm__
+ #endif
+ 
+ #ifndef __ASSEMBLY__
+--- a/include/linux/stddef.h
++++ b/include/linux/stddef.h
+@@ -7,10 +7,12 @@
+ #undef NULL
+ #define NULL ((void *)0)
+ 
++#if !defined(__STDC_VERSION__) || __STDC_VERSION__ < 202311L
+ enum {
+ 	false	= 0,
+ 	true	= 1
+ };
++#endif
+ 
+ #undef offsetof
+ #define offsetof(TYPE, MEMBER)	__builtin_offsetof(TYPE, MEMBER)
+--- a/include/linux/types.h
++++ b/include/linux/types.h
+@@ -31,7 +31,9 @@
+ typedef __kernel_clockid_t	clockid_t;
+ typedef __kernel_mqd_t		mqd_t;
+ 
++#if !defined(__STDC_VERSION__) || __STDC_VERSION__ < 202311L
+ typedef _Bool			bool;
++#endif
+ 
+ typedef __kernel_uid32_t	uid_t;
+ typedef __kernel_gid32_t	gid_t;
+--- a/init/Kconfig
++++ b/init/Kconfig
+@@ -118,18 +118,18 @@
+ config CC_HAS_ASM_GOTO_OUTPUT
+ 	def_bool y
+ 	depends on !GCC_ASM_GOTO_OUTPUT_BROKEN
+-	depends on $(success,echo 'int foo(int x) { asm goto ("": "=r"(x) ::: bar); return x; bar: return 0; }' | $(CC) -x c - -c -o /dev/null)
++	depends on $(success,echo 'int foo(int x) { __asm__ goto ("": "=r"(x) ::: bar); return x; bar: return 0; }' | $(CC) -std=c23 -x c - -c -o /dev/null)
+ 
+ config CC_HAS_ASM_GOTO_TIED_OUTPUT
+ 	depends on CC_HAS_ASM_GOTO_OUTPUT
+ 	# Detect buggy gcc and clang, fixed in gcc-11 clang-14.
+-	def_bool $(success,echo 'int foo(int *x) { asm goto (".long (%l[bar]) - .": "+m"(*x) ::: bar); return *x; bar: return 0; }' | $CC -x c - -c -o /dev/null)
++	def_bool $(success,echo 'int foo(int *x) { __asm__ goto (".long (%l[bar]) - .": "+m"(*x) ::: bar); return *x; bar: return 0; }' | $(CC) -std=c23 -x c - -c -o /dev/null)
+ 
+ config TOOLS_SUPPORT_RELR
+ 	def_bool $(success,env "CC=$(CC)" "LD=$(LD)" "NM=$(NM)" "OBJCOPY=$(OBJCOPY)" $(srctree)/scripts/tools-support-relr.sh)
+ 
+ config CC_HAS_ASM_INLINE
+-	def_bool $(success,echo 'void foo(void) { asm inline (""); }' | $(CC) -x c - -c -o /dev/null)
++	def_bool $(success,echo 'void foo(void) { __asm__ __inline__ (""); }' | $(CC) -std=c23 -x c - -c -o /dev/null)
+ 
+ config CC_HAS_ASSUME
+ 	bool
+--- a/scripts/Kconfig.include
++++ b/scripts/Kconfig.include
+@@ -25,7 +25,7 @@
+ 
+ # $(cc-option,<flag>)
+ # Return y if the compiler supports <flag>, n otherwise
+-cc-option = $(success,trap "rm -rf .tmp_$$" EXIT; mkdir .tmp_$$; $(CC) -Werror $(CLANG_FLAGS) $(1) -c -x c /dev/null -o .tmp_$$/tmp.o)
++cc-option = $(success,trap "rm -rf .tmp_$$" EXIT; mkdir .tmp_$$; $(CC) -std=c23 -Werror $(CLANG_FLAGS) $(1) -c -x c /dev/null -o .tmp_$$/tmp.o)
+ 
+ # $(ld-option,<flag>)
+ # Return y if the linker supports <flag>, n otherwise

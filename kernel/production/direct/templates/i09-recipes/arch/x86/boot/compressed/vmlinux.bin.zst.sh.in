@@ -1,0 +1,4 @@
+#!@N_HOST_BIN@/env bash
+set -euo pipefail
+[[ $(( $(stat -c %s arch/x86/boot/compressed/vmlinux.bin) + $(stat -c %s arch/x86/boot/compressed/vmlinux.relocs) )) == 68553920 ]]
+{ cat arch/x86/boot/compressed/vmlinux.bin arch/x86/boot/compressed/vmlinux.relocs | zstd -22 --ultra; printf \\300\\014\\026\\004; } > arch/x86/boot/compressed/vmlinux.bin.zst

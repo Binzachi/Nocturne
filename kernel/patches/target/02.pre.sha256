@@ -1,0 +1,9 @@
+359a9534ee3233bf9104b971ad1e8abb9c5027d1e5283c63ee92eacf63122084  ./arch/x86/include/asm/asm.h
+4b827bcd4238ae4847c226a1ad989762510b3f9330ec9414b8b93d1aaa6cce2e  ./arch/x86/include/asm/bug.h
+1189725666b45376b1e0bfafb402ef365472ab69076ec09648d1ebe6f0bfa2e0  ./arch/x86/include/asm/ibt.h
+b2eb72f2567afb3f683935efadab01d297b9134abbbba4c33f062c93c60da791  ./arch/x86/include/asm/jump_label.h
+bf2b9f0ea732fb2b03b385567d6a2844ef9c5370e240e5295d9e3a0e67a840a2  ./arch/x86/include/asm/shared/string.h
+b033e5f0bc4c0c33e14b3f7faed0bca095fdf3efa123694e9954df400128294a  ./arch/x86/include/asm/string_64.h
+88df04139500a43e68fe9c469af5f6c672e50531951bba2a5952ee2d833b80b2  ./arch/x86/include/uapi/asm/swab.h
+7b5912d8f13d796983dd4c4a6096274c3e61545e0b35721355f49bc56482aa1f  ./include/linux/compiler_types.h
+a54a367e1316f26d7db2ea6d80eaea9e380e2fe0398c50e36a84ffd4c2c49ac7  ./include/linux/kbuild.h

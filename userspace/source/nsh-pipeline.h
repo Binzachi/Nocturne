@@ -1,0 +1,13 @@
+#ifndef NOCTURNE_NSH_PIPELINE_H
+#define NOCTURNE_NSH_PIPELINE_H
+#include "abi.h"
+/* Native pipeline-specific interfaces, independently checked at build time. */
+enum {
+    N_PIPE_PIPE2=293, N_PIPE_SETPGID=109, N_PIPE_GETPGRP=111,
+    N_PIPE_KILL=62, N_PIPE_SIGPROCMASK=14,
+    N_PIPE_SIG_BLOCK=0, N_PIPE_SIG_SETMASK=2,
+    N_PIPE_SIGKILL=9, N_PIPE_SIGPIPE=13, N_PIPE_SIGTTOU=22,
+    N_PIPE_TIOCGPGRP=0x540f, N_PIPE_TIOCSPGRP=0x5410,
+    N_PIPE_WNOHANG=1, N_PIPE_WUNTRACED=2
+};
+#endif

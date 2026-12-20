@@ -1,0 +1,3 @@
+#!@N_HOST_BIN@/env bash
+set -euo pipefail
+objcopy  -R .comment -S vmlinux arch/x86/boot/compressed/vmlinux.bin

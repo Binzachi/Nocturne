@@ -1,0 +1,9 @@
+* text=auto
+*.c text eol=lf
+*.h text eol=lf
+*.cmake text eol=lf
+*.sh text eol=lf
+*.patch text eol=lf
+*.sha256 text eol=lf
+# Preserve exact original typography build-input bytes.
+/assets/typography/*.ttf -text

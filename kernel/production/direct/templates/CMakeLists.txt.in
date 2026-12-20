@@ -1,0 +1,271 @@
+# Direct, frozen-configuration kernel initialization build.
+# Transitional input boundary: generated headers come from the exact I15 build.
+# No invocation of the inherited recursive build system.
+cmake_minimum_required(VERSION 3.29)
+project(NocturneKernelInit LANGUAGES NONE)
+if(NOT CMAKE_GENERATOR STREQUAL "Ninja")
+    message(FATAL_ERROR "Ninja is required for this direct build")
+endif()
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_CURRENT_BINARY_DIR)
+    message(FATAL_ERROR "Out-of-source build required")
+endif()
+foreach(required IN ITEMS KERNEL_SOURCE KERNEL_GENERATED_ROOT KERNEL_CC
+                         KERNEL_CC_PREFIX KERNEL_RUNTIME_PREFIX KERNEL_AR
+                         KERNEL_FRONTEND KERNEL_ASSEMBLER KERNEL_SYSTEM_AS
+                         KERNEL_SOURCE_MANIFEST)
+    if(NOT DEFINED ${required} OR NOT IS_ABSOLUTE "${${required}}" OR
+       NOT EXISTS "${${required}}")
+        message(FATAL_ERROR "Missing absolute input: ${required}")
+    endif()
+endforeach()
+# This increment deliberately targets one exact, fixed configuration.
+# The complete configuration producer and symbol-granular invalidation graph
+# are still outstanding; do not silently use a changed generated configuration.
+set(frozen_inputs
+    "${KERNEL_GENERATED_ROOT}/.config"
+    "${KERNEL_GENERATED_ROOT}/include/config/auto.conf"
+    "${KERNEL_GENERATED_ROOT}/include/generated/autoconf.h"
+    "${KERNEL_GENERATED_ROOT}/include/generated/rustc_cfg"
+    "${KERNEL_SOURCE_MANIFEST}")
+set(frozen_hashes
+    dea0d12fb1cf7314257f80e213a43b96bef8a5682f6bf61c5e8897611334a0c9
+    d2586af7c86ea095ab457d4bdda2a941e0b9da19048fb9a7e90837251834ad31
+    825e3a935d20aad16b8ba550a616581df16d02d5047c51dda9d75ce1051ab0f5
+    1c4c083bf422c08ba5d7b86332d23506e8b0777fa6c4043f4a721a92cc350ee9
+    50d7af24072305082d2070eed694de7b43efe7df83b73ffcc600aad598fc8e5d)
+foreach(input expected IN ZIP_LISTS frozen_inputs frozen_hashes)
+    file(SHA256 "${input}" observed)
+    if(NOT observed STREQUAL expected)
+        message(FATAL_ERROR "Frozen input changed: ${input}")
+    endif()
+endforeach()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${frozen_inputs})
+
+# Preserve the actual I15 argument order and compilation context. The existing
+# relative generated-header search paths are made absolute so Ninja's depfile
+# dependencies resolve in the independent build directory. The existing
+# diagnostic/architecture choices are retained for comparison, not accepted
+# as permanent or fully compliant choices.
+set(kernel_c_flags
+    "-B${KERNEL_CC_PREFIX}/"
+    "-B${KERNEL_RUNTIME_PREFIX}/"
+    "-nostdinc"
+    "-I${KERNEL_SOURCE}/arch/x86/include"
+    "-I${KERNEL_GENERATED_ROOT}/arch/x86/include/generated"
+    "-I${KERNEL_SOURCE}/include"
+    "-I${KERNEL_GENERATED_ROOT}/include"
+    "-I${KERNEL_SOURCE}/arch/x86/include/uapi"
+    "-I${KERNEL_GENERATED_ROOT}/arch/x86/include/generated/uapi"
+    "-I${KERNEL_SOURCE}/include/uapi"
+    "-I${KERNEL_GENERATED_ROOT}/include/generated/uapi"
+    "-include"
+    "${KERNEL_SOURCE}/include/linux/compiler-version.h"
+    "-include"
+    "${KERNEL_SOURCE}/include/linux/kconfig.h"
+    "-include"
+    "${KERNEL_SOURCE}/include/linux/compiler_types.h"
+    "-D__KERNEL__"
+    "-fmacro-prefix-map=${KERNEL_SOURCE}/="
+    "-fshort-wchar"
+    "-funsigned-char"
+    "-fno-common"
+    "-fno-PIE"
+    "-fno-strict-aliasing"
+    "-std=c23"
+    "-fasm"
+    "-fms-extensions"
+    "-mno-sse"
+    "-mno-mmx"
+    "-mno-sse2"
+    "-mno-3dnow"
+    "-mno-avx"
+    "-mno-sse4a"
+    "-fcf-protection=branch"
+    "-fno-jump-tables"
+    "-m64"
+    "-falign-jumps=1"
+    "-falign-loops=1"
+    "-mno-80387"
+    "-mno-fp-ret-in-387"
+    "-mpreferred-stack-boundary=3"
+    "-mskip-rax-setup"
+    "-march=x86-64"
+    "-mtune=generic"
+    "-mno-red-zone"
+    "-mcmodel=kernel"
+    "-mstack-protector-guard-reg=gs"
+    "-mstack-protector-guard-symbol=__ref_stack_chk_guard"
+    "-Wno-sign-compare"
+    "-fno-asynchronous-unwind-tables"
+    "-mindirect-branch=thunk-extern"
+    "-mindirect-branch-register"
+    "-mindirect-branch-cs-prefix"
+    "-mfunction-return=thunk-extern"
+    "-fno-jump-tables"
+    "-mharden-sls=all"
+    "-fpatchable-function-entry=16,16"
+    "-fno-delete-null-pointer-checks"
+    "-O2"
+    "-fno-allow-store-data-races"
+    "-fstack-protector-strong"
+    "-ftrivial-auto-var-init=zero"
+    "-fzero-init-padding-bits=all"
+    "-fno-stack-clash-protection"
+    "-fdiagnostics-show-context=2"
+    "-pg"
+    "-mrecord-mcount"
+    "-mfentry"
+    "-DCC_USING_FENTRY"
+    "-fmin-function-alignment=16"
+    "-fstrict-flex-arrays=3"
+    "-fno-strict-overflow"
+    "-fno-stack-check"
+    "-fconserve-stack"
+    "-fno-builtin-wcslen"
+    "-Wall"
+    "-Wextra"
+    "-Wundef"
+    "-Werror=implicit-function-declaration"
+    "-Werror=implicit-int"
+    "-Werror=return-type"
+    "-Werror=strict-prototypes"
+    "-Wno-format-security"
+    "-Wno-trigraphs"
+    "-Wno-frame-address"
+    "-Wno-address-of-packed-member"
+    "-Wmissing-declarations"
+    "-Wmissing-prototypes"
+    "-Wframe-larger-than=2048"
+    "-Wno-main"
+    "-Wno-type-limits"
+    "-Wno-dangling-pointer"
+    "-Wvla-larger-than=1"
+    "-Wno-pointer-sign"
+    "-Wcast-function-type"
+    "-Wno-unterminated-string-initialization"
+    "-Wno-array-bounds"
+    "-Wno-stringop-overflow"
+    "-Wno-alloc-size-larger-than"
+    "-Wimplicit-fallthrough=5"
+    "-Werror=date-time"
+    "-Werror=incompatible-pointer-types"
+    "-Werror=designated-init"
+    "-Wenum-conversion"
+    "-Wunused"
+    "-Wno-unused-but-set-variable"
+    "-Wno-unused-const-variable"
+    "-Wno-packed-not-aligned"
+    "-Wno-format-overflow"
+    "-Wno-format-truncation"
+    "-Wno-stringop-truncation"
+    "-Wno-override-init"
+    "-Wno-missing-field-initializers"
+    "-Wno-shift-negative-value"
+    "-Wno-maybe-uninitialized"
+    "-Wno-sign-compare"
+    "-Wno-unused-parameter"
+    "-g"
+    "-gdwarf-5"
+    "-gz=zstd"
+    "-fno-function-sections"
+    "-fno-data-sections"
+)
+
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/init")
+function(kernel_init_object name module modfile basename)
+    set(output "${CMAKE_CURRENT_BINARY_DIR}/init/${name}.o")
+    set(depfile "${output}.d")
+    set(input "${KERNEL_SOURCE}/init/${name}.c")
+    set(extra_flags)
+    set(extra_dependencies)
+    if(ARGC EQUAL 5)
+        set(header "${KERNEL_GENERATED_ROOT}/${ARGV4}")
+        list(APPEND extra_flags -include "${header}")
+        list(APPEND extra_dependencies "${header}")
+    elseif(NOT ARGC EQUAL 4)
+        message(FATAL_ERROR "Unexpected object context: ${name}")
+    endif()
+    add_custom_command(
+        OUTPUT "${output}"
+        COMMAND "${KERNEL_CC}" ${kernel_c_flags} ${extra_flags}
+            "-I${KERNEL_SOURCE}/init" "-I${KERNEL_GENERATED_ROOT}/init"
+            "-DKBUILD_MODFILE=\"${modfile}\""
+            "-DKBUILD_BASENAME=\"${basename}\""
+            "-DKBUILD_MODNAME=\"${module}\""
+            "-D__KBUILD_MODNAME=${module}"
+            -MMD -MF "${depfile}" -MT "${output}"
+            -c -o "${output}" "${input}"
+        DEPENDS "${input}" ${frozen_inputs} ${extra_dependencies}
+            "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}"
+            "${KERNEL_SYSTEM_AS}"
+        DEPFILE "${depfile}"
+        WORKING_DIRECTORY "${KERNEL_GENERATED_ROOT}"
+        COMMENT "C23 init/${name}.o"
+        VERBATIM
+    )
+endfunction()
+
+kernel_init_object(main main init/main main)
+kernel_init_object(version version init/version version init/utsversion-tmp.h)
+kernel_init_object(do_mounts mounts init/mounts do_mounts)
+kernel_init_object(do_mounts_initrd mounts init/mounts do_mounts_initrd)
+kernel_init_object(initramfs initramfs init/initramfs initramfs)
+kernel_init_object(calibrate calibrate init/calibrate calibrate)
+kernel_init_object(init_task init_task init/init_task init_task)
+kernel_init_object(version-timestamp version_timestamp init/version-timestamp version_timestamp include/generated/utsversion.h)
+
+# Preserve the exact thin archive membership and ordering. The actual final
+# kernel link consumes version-timestamp.o separately, so it is not archived.
+set(init_members
+    init/main.o
+    init/version.o
+    init/do_mounts.o
+    init/do_mounts_initrd.o
+    init/initramfs.o
+    init/calibrate.o
+    init/init_task.o)
+set(init_member_inputs)
+foreach(member IN LISTS init_members)
+    list(APPEND init_member_inputs "${CMAKE_CURRENT_BINARY_DIR}/${member}")
+endforeach()
+set(init_archive "${CMAKE_CURRENT_BINARY_DIR}/init/built-in.a")
+add_custom_command(
+    OUTPUT "${init_archive}"
+    COMMAND "${CMAKE_COMMAND}" -E rm -f init/built-in.a.tmp
+    COMMAND "${KERNEL_AR}" cDPrST init/built-in.a.tmp ${init_members}
+    COMMAND "${CMAKE_COMMAND}" -E rename init/built-in.a.tmp init/built-in.a
+    DEPENDS ${init_member_inputs} "${KERNEL_AR}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    COMMENT "Archive ordered kernel initialization objects"
+    VERBATIM
+)
+add_custom_target(kernel_init ALL DEPENDS "${init_archive}"
+    "${CMAKE_CURRENT_BINARY_DIR}/init/version-timestamp.o")
+
+include("${CMAKE_CURRENT_SOURCE_DIR}/expansion-i03.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/foundation-i02.cmake")
+add_dependencies(kernel_direct kernel_i03)
+
+include("${CMAKE_CURRENT_SOURCE_DIR}/expansion-i04.cmake")
+add_dependencies(kernel_direct kernel_i04)
+
+include("${CMAKE_CURRENT_SOURCE_DIR}/expansion-i05.cmake")
+add_dependencies(kernel_direct kernel_i05)
+
+include("${CMAKE_CURRENT_SOURCE_DIR}/link-archive-i06.cmake")
+add_dependencies(kernel_direct kernel_i06)
+
+include("${CMAKE_CURRENT_SOURCE_DIR}/assembly-link-i07.cmake")
+add_dependencies(kernel_direct kernel_i07)
+
+include("${CMAKE_CURRENT_SOURCE_DIR}/generated-link-i08.cmake")
+add_dependencies(kernel_direct kernel_i08)
+
+include("${CMAKE_CURRENT_SOURCE_DIR}/module-membership-i09.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/integration-i09.cmake")
+
+include("${CMAKE_CURRENT_SOURCE_DIR}/modpost-inputs-i09.cmake")
+
+include("${CMAKE_CURRENT_SOURCE_DIR}/host-tools-i10.cmake")
+
+include("${CMAKE_CURRENT_SOURCE_DIR}/nested-hosts-i11.cmake")

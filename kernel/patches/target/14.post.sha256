@@ -1,0 +1,9 @@
+1fb47dfa5e626f33824fda090e0301941da5b8848ba118479144a80c9cac708f  ./drivers/gpio/gpio-ltc4283.c
+0f883fbed261e63e789e6562cc2271e7b562db12ec0fd4ad204cf2f53b88fc27  ./drivers/net/can/kvaser_pciefd/kvaser_pciefd_core.c
+3f2f69a288a1ef53c2a78dd23d0e1d7fdc468c2d084d57b11e32ccb77008e303  ./drivers/net/phy/air_an8801.c
+41460517bbb09196a4a2b6b1de9337a53c80c92ea3c70a4b2609d00277fedec5  ./drivers/net/wireless/realtek/rtw89/core.c
+b5d1c77217e804f2d54198cc249f8e739b12aa3c01476110ad3a33e514d7f57f  ./drivers/net/wireless/realtek/rtw89/core.h
+c041b568678fab80d1c32af11d0caa438c850b55fbad4e522d8de11711c9d7fd  ./drivers/net/wireless/realtek/rtw89/debug.c
+be28ce8cbfdea7c08e0b4e0b1748b4fcd304888deee3ceb68dfce413f95b3042  ./drivers/net/wireless/realtek/rtw89/phy.c
+1fad761504afa0975e334730e7340907ed9af54b322561a6582b985ea0f0bf29  ./drivers/net/wwan/t7xx/t7xx_port_proxy.c
+6889ae8183a011ace9e84935d1e5606b9819eb3f8c4f386febc9e00b52bc8fc0  ./drivers/usb/host/xhci.c

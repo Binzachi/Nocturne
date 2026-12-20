@@ -1,0 +1,37 @@
+cmake_minimum_required(VERSION 4.5)
+# Bind the structural verification to the exact linked output. The owner-run
+# build receipt must separately bind all source, compiler and toolchain inputs.
+foreach(input IN ITEMS N_IMAGE N_CHECKER)
+    if(NOT DEFINED ${input} OR NOT IS_ABSOLUTE "${${input}}" OR
+       NOT EXISTS "${${input}}" OR IS_SYMLINK "${${input}}" OR IS_DIRECTORY "${${input}}")
+        message(FATAL_ERROR "Unexpected verification input: ${input}")
+    endif()
+endforeach()
+if(NOT DEFINED N_RECEIPT OR NOT N_RECEIPT STREQUAL "${N_IMAGE}.sha256" OR
+   IS_SYMLINK "${N_RECEIPT}" OR IS_DIRECTORY "${N_RECEIPT}")
+    message(FATAL_ERROR "Unexpected EFI identity destination")
+endif()
+set(temporary "${N_RECEIPT}.tmp")
+if(EXISTS "${temporary}" OR IS_SYMLINK "${temporary}")
+    message(FATAL_ERROR "Unreconciled previous receipt temporary file")
+endif()
+# The current identity receipt is replaceable build output. Preserve earlier
+# run evidence outside this path before authorizing an incremental build.
+if(EXISTS "${N_RECEIPT}")
+    file(REMOVE "${N_RECEIPT}")
+    if(EXISTS "${N_RECEIPT}" OR IS_SYMLINK "${N_RECEIPT}")
+        message(FATAL_ERROR "Could not invalidate previous image receipt")
+    endif()
+endif()
+file(SHA256 "${N_IMAGE}" before)
+execute_process(COMMAND "${N_CHECKER}" "${N_IMAGE}" RESULT_VARIABLE result)
+if(NOT result STREQUAL "0")
+    message(FATAL_ERROR "EFI structural verification failed: ${result}")
+endif()
+file(SHA256 "${N_IMAGE}" after)
+if(NOT before STREQUAL after)
+    message(FATAL_ERROR "EFI image changed during verification")
+endif()
+get_filename_component(name "${N_IMAGE}" NAME)
+file(WRITE "${temporary}" "${after}  ${name}\n")
+file(RENAME "${temporary}" "${N_RECEIPT}" NO_REPLACE)

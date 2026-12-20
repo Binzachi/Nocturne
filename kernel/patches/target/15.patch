@@ -1,0 +1,322 @@
+--- a/arch/x86/xen/smp_pv.c
++++ b/arch/x86/xen/smp_pv.c
+@@ -243,14 +243,14 @@
+ 	 * pointing just below where pt_regs would be if it were a normal
+ 	 * kernel entry.
+ 	 */
+-	ctxt->user_regs.eip = (unsigned long)asm_cpu_bringup_and_idle;
++	ctxt->user_regs.rip = (unsigned long)asm_cpu_bringup_and_idle;
+ 	ctxt->flags = VGCF_IN_KERNEL;
+-	ctxt->user_regs.eflags = 0x1000; /* IOPL_RING1 */
++	ctxt->user_regs.rflags = 0x1000; /* IOPL_RING1 */
+ 	ctxt->user_regs.ds = __USER_DS;
+ 	ctxt->user_regs.es = __USER_DS;
+ 	ctxt->user_regs.ss = __KERNEL_DS;
+ 	ctxt->user_regs.cs = __KERNEL_CS;
+-	ctxt->user_regs.esp = (unsigned long)task_pt_regs(idle);
++	ctxt->user_regs.rsp = (unsigned long)task_pt_regs(idle);
+ 
+ 	xen_copy_trap_info(ctxt->trap_ctxt);
+ 
+--- a/certs/Makefile
++++ b/certs/Makefile
+@@ -33,38 +33,13 @@
+ 
+ targets += x509_certificate_list
+ 
+-# If module signing is requested, say by allyesconfig, but a key has not been
+-# supplied, then one will need to be generated to make sure the build does not
+-# fail and that the kernel may be used afterwards.
+-#
+-# We do it this way rather than having a boolean option for enabling an
+-# external private key, because 'make randconfig' might enable such a
+-# boolean option and we unfortunately can't make it depend on !RANDCONFIG.
++# A signing key is an explicit provisioned build input. Never generate or
++# replace trust material as a side effect of compilation.
+ ifeq ($(CONFIG_MODULE_SIG_KEY),certs/signing_key.pem)
+-
+-keytype-$(CONFIG_MODULE_SIG_KEY_TYPE_ECDSA) := -newkey ec -pkeyopt ec_paramgen_curve:secp384r1
+-keytype-$(CONFIG_MODULE_SIG_KEY_TYPE_MLDSA_44) := -newkey ml-dsa-44
+-keytype-$(CONFIG_MODULE_SIG_KEY_TYPE_MLDSA_65) := -newkey ml-dsa-65
+-keytype-$(CONFIG_MODULE_SIG_KEY_TYPE_MLDSA_87) := -newkey ml-dsa-87
+-
+-quiet_cmd_gen_key = GENKEY  $@
+-      cmd_gen_key = openssl req -new -nodes -utf8 -$(CONFIG_MODULE_SIG_HASH) -days 36500 \
+-		-batch -x509 -config $< \
+-		-outform PEM -out $@ -keyout $@ $(keytype-y) 2>&1
+-
+-$(obj)/signing_key.pem: $(obj)/x509.genkey FORCE
+-	$(call if_changed,gen_key)
+-
+-targets += signing_key.pem
+-
+-quiet_cmd_copy_x509_config = COPY    $@
+-      cmd_copy_x509_config = cat $(src)/default_x509.genkey > $@
+-
+-# You can provide your own config file. If not present, copy the default one.
+-$(obj)/x509.genkey:
+-	$(call cmd,copy_x509_config)
+-
+-endif # CONFIG_MODULE_SIG_KEY
++ifeq ($(wildcard $(obj)/signing_key.pem),)
++$(error Required provisioned module signing key is missing)
++endif
++endif
+ 
+ $(obj)/system_certificates.o: $(obj)/signing_key.x509
+ 
+--- a/drivers/dma/dw-edma/dw-edma-pcie.c
++++ b/drivers/dma/dw-edma/dw-edma-pcie.c
+@@ -273,6 +273,7 @@
+ static void dw_edma_pcie_get_xilinx_dma_data(struct pci_dev *pdev,
+ 					     struct dw_edma_pcie_data *pdata)
+ {
++	unsigned long wr_ch, rd_ch;
+ 	u32 val, map;
+ 	u16 vsec;
+ 	u64 off;
+@@ -299,10 +300,10 @@
+ 	pdata->rg.bar = FIELD_GET(DW_PCIE_XILINX_MDB_VSEC_DMA_BAR, val);
+ 
+ 	pci_read_config_dword(pdev, vsec + 0xc, &val);
+-	pdata->wr_ch_cnt = min(pdata->wr_ch_cnt,
+-			       FIELD_GET(DW_PCIE_XILINX_MDB_VSEC_DMA_WR_CH, val));
+-	pdata->rd_ch_cnt = min(pdata->rd_ch_cnt,
+-			       FIELD_GET(DW_PCIE_XILINX_MDB_VSEC_DMA_RD_CH, val));
++	wr_ch = FIELD_GET(DW_PCIE_XILINX_MDB_VSEC_DMA_WR_CH, val);
++	pdata->wr_ch_cnt = min(pdata->wr_ch_cnt, wr_ch);
++	rd_ch = FIELD_GET(DW_PCIE_XILINX_MDB_VSEC_DMA_RD_CH, val);
++	pdata->rd_ch_cnt = min(pdata->rd_ch_cnt, rd_ch);
+ 
+ 	pci_read_config_dword(pdev, vsec + 0x14, &val);
+ 	off = val;
+--- a/drivers/hwmon/pc87360.c
++++ b/drivers/hwmon/pc87360.c
+@@ -292,6 +292,7 @@
+ static struct pc87360_data *pc87360_update_device(struct device *dev)
+ {
+ 	struct pc87360_data *data = dev_get_drvdata(dev);
++	const size_t in_capacity = ARRAY_SIZE(data->in);
+ 	u8 i;
+ 
+ 	mutex_lock(&data->update_lock);
+@@ -323,11 +324,8 @@
+ 		}
+ 
+ 		/* Voltages */
+-		/*
+-		 * The min() below does not have any practical meaning and is
+-		 * only needed to silence a warning observed with gcc 12+.
+-		 */
+-		for (i = 0; i < min(data->innr, ARRAY_SIZE(data->in)); i++) {
++		/* Bound the channel iteration to the array capacity. */
++		for (i = 0; i < min(data->innr, in_capacity); i++) {
+ 			data->in_status[i] = pc87360_read_value(data, LD_IN, i,
+ 					     PC87365_REG_IN_STATUS);
+ 			/* Clear bits */
+--- a/drivers/iio/accel/adxl380.c
++++ b/drivers/iio/accel/adxl380.c
+@@ -655,12 +655,13 @@
+ 					  enum adxl380_activity_type act,
+ 					  u32 ms)
+ {
++	const unsigned long time_max = ADXL380_TIME_MAX;
+ 	u8 reg = adxl380_time_reg_high_addr[act];
+ 	unsigned int reg_val;
+ 	int ret;
+ 
+ 	/* 500us per code is the scale factor of TIME_ACT / TIME_INACT registers */
+-	reg_val = min(DIV_ROUND_CLOSEST(ms * 1000, 500), ADXL380_TIME_MAX);
++	reg_val = min(DIV_ROUND_CLOSEST(ms * 1000, 500), time_max);
+ 
+ 	put_unaligned_be24(reg_val, &st->transf_buf[0]);
+ 
+--- a/drivers/iio/adc/ad7173.c
++++ b/drivers/iio/adc/ad7173.c
+@@ -295,9 +295,10 @@
+ 	 * multiple channels are enabled (currently always the case), there
+ 	 * is an additional factor of 3.
+ 	 */
++	const unsigned long div_max = AD7173_FILTER_SINC3_MAP_DIV;
+ 	u32 div = DIV_ROUND_CLOSEST(MEGA * MILLI, odr_millihz * 32 * 3);
+ 	/* Avoid divide by 0 and limit to register field size. */
+-	return clamp(div, 1U, AD7173_FILTER_SINC3_MAP_DIV);
++	return clamp(div, 1U, div_max);
+ }
+ 
+ static unsigned int ad4111_current_channel_config[] = {
+--- a/drivers/iio/light/gp2ap002.c
++++ b/drivers/iio/light/gp2ap002.c
+@@ -227,6 +227,7 @@
+ 
+ static int gp2ap002_get_lux(struct gp2ap002 *gp2ap002)
+ {
++	const int lux_index_max = (int)ARRAY_SIZE(gp2ap002_illuminance_table) - 1;
+ 	int ret, res;
+ 	u16 lux;
+ 
+@@ -237,7 +238,7 @@
+ 	dev_dbg(gp2ap002->dev, "read %d mA from ADC\n", res);
+ 
+ 	/* ensure we don't under/overflow */
+-	res = clamp(res, 0, (int)ARRAY_SIZE(gp2ap002_illuminance_table) - 1);
++	res = clamp(res, 0, lux_index_max);
+ 	lux = gp2ap002_illuminance_table[res];
+ 
+ 	return (int)lux;
+--- a/drivers/md/dm-pcache/cache_gc.c
++++ b/drivers/md/dm-pcache/cache_gc.c
+@@ -19,6 +19,7 @@
+ 
+ static bool need_gc(struct pcache_cache *cache, struct pcache_cache_pos *dirty_tail, struct pcache_cache_pos *key_tail)
+ {
++	const size_t kset_capacity = PCACHE_KSET_ONMEDIA_SIZE_MAX;
+ 	struct dm_pcache *pcache = CACHE_TO_PCACHE(cache);
+ 	struct pcache_cache_kset_onmedia *kset_onmedia;
+ 	void *dirty_addr, *key_addr;
+@@ -36,7 +37,7 @@
+ 
+ 	kset_onmedia = (struct pcache_cache_kset_onmedia *)cache->gc_kset_onmedia_buf;
+ 
+-	to_copy = min(PCACHE_KSET_ONMEDIA_SIZE_MAX, cache_seg_remain(key_tail));
++	to_copy = min(kset_capacity, cache_seg_remain(key_tail));
+ 	ret = copy_mc_to_kernel(kset_onmedia, key_addr, to_copy);
+ 	if (ret) {
+ 		pcache_dev_err(pcache, "error to read kset: %d", ret);
+--- a/drivers/md/dm-pcache/cache_key.c
++++ b/drivers/md/dm-pcache/cache_key.c
+@@ -772,6 +772,7 @@
+ 
+ int cache_replay(struct pcache_cache *cache)
+ {
++	const size_t kset_capacity = PCACHE_KSET_ONMEDIA_SIZE_MAX;
+ 	struct dm_pcache *pcache = CACHE_TO_PCACHE(cache);
+ 	struct pcache_cache_pos pos_tail;
+ 	struct pcache_cache_pos *pos;
+@@ -779,7 +780,7 @@
+ 	u32 to_copy, count = 0, last_hops = 0;
+ 	int ret = 0;
+ 
+-	kset_onmedia = kzalloc(PCACHE_KSET_ONMEDIA_SIZE_MAX, GFP_KERNEL);
++	kset_onmedia = kzalloc(kset_capacity, GFP_KERNEL);
+ 	if (!kset_onmedia)
+ 		return -ENOMEM;
+ 
+@@ -793,7 +794,7 @@
+ 	__set_bit(pos->cache_seg->cache_seg_id, cache->seg_map);
+ 
+ 	while (true) {
+-		to_copy = min(PCACHE_KSET_ONMEDIA_SIZE_MAX, cache_seg_remain(pos));
++		to_copy = min(kset_capacity, cache_seg_remain(pos));
+ 		ret = copy_mc_to_kernel(kset_onmedia, cache_pos_addr(pos), to_copy);
+ 		if (ret) {
+ 			ret = -EIO;
+@@ -868,19 +869,20 @@
+  */
+ int cache_verify_dirty_tail(struct pcache_cache *cache)
+ {
++	const size_t kset_capacity = PCACHE_KSET_ONMEDIA_SIZE_MAX;
+ 	struct pcache_cache_pos pos;
+ 	struct pcache_cache_kset_onmedia *kset_onmedia;
+ 	u32 to_copy, last_hops = 0, count = 0;
+ 	int ret = 0;
+ 
+-	kset_onmedia = kzalloc(PCACHE_KSET_ONMEDIA_SIZE_MAX, GFP_KERNEL);
++	kset_onmedia = kzalloc(kset_capacity, GFP_KERNEL);
+ 	if (!kset_onmedia)
+ 		return -ENOMEM;
+ 
+ 	cache_pos_copy(&pos, &cache->dirty_tail);
+ 
+ 	while (true) {
+-		to_copy = min(PCACHE_KSET_ONMEDIA_SIZE_MAX, cache_seg_remain(&pos));
++		to_copy = min(kset_capacity, cache_seg_remain(&pos));
+ 		ret = copy_mc_to_kernel(kset_onmedia, cache_pos_addr(&pos), to_copy);
+ 		if (ret) {
+ 			ret = -EIO;
+--- a/drivers/md/dm-pcache/cache_writeback.c
++++ b/drivers/md/dm-pcache/cache_writeback.c
+@@ -45,6 +45,7 @@
+ 
+ static inline bool is_cache_clean(struct pcache_cache *cache, struct pcache_cache_pos *dirty_tail)
+ {
++	const size_t kset_capacity = PCACHE_KSET_ONMEDIA_SIZE_MAX;
+ 	struct dm_pcache *pcache = CACHE_TO_PCACHE(cache);
+ 	struct pcache_cache_kset_onmedia *kset_onmedia;
+ 	u32 to_copy;
+@@ -54,7 +55,7 @@
+ 	addr = cache_pos_addr(dirty_tail);
+ 	kset_onmedia = (struct pcache_cache_kset_onmedia *)cache->wb_kset_onmedia_buf;
+ 
+-	to_copy = min(PCACHE_KSET_ONMEDIA_SIZE_MAX, cache_seg_remain(dirty_tail));
++	to_copy = min(kset_capacity, cache_seg_remain(dirty_tail));
+ 	ret = copy_mc_to_kernel(kset_onmedia, addr, to_copy);
+ 	if (ret) {
+ 		pcache_dev_err(pcache, "error to read kset: %d", ret);
+--- a/drivers/platform/x86/uniwill/uniwill-acpi.c
++++ b/drivers/platform/x86/uniwill/uniwill-acpi.c
+@@ -1661,6 +1661,7 @@
+ 
+ static int uniwill_kbd_led_read_brightness(struct uniwill_data *data)
+ {
++	unsigned long brightness;
+ 	unsigned int regval;
+ 	int ret;
+ 
+@@ -1668,7 +1669,8 @@
+ 	if (ret < 0)
+ 		return ret;
+ 
+-	return min(FIELD_GET(KBD_BRIGHTNESS_MASK, regval), data->kbd_led_max_brightness);
++	brightness = FIELD_GET(KBD_BRIGHTNESS_MASK, regval);
++	return min(brightness, data->kbd_led_max_brightness);
+ }
+ 
+ static int uniwill_kbd_led_brightness_set(struct led_classdev *led_cdev,
+--- a/drivers/slimbus/messaging.c
++++ b/drivers/slimbus/messaging.c
+@@ -214,7 +214,9 @@
+ 		0, 1, 2, 3, 3, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 7
+ 	};
+ 
+-	code = clamp(code, 1, (int)ARRAY_SIZE(sizetocode));
++	const int code_max = (int)ARRAY_SIZE(sizetocode);
++
++	code = clamp(code, 1, code_max);
+ 
+ 	return sizetocode[code - 1];
+ }
+--- a/drivers/virtio/virtio_balloon.c
++++ b/drivers/virtio/virtio_balloon.c
+@@ -244,13 +244,14 @@
+ 
+ static unsigned int fill_balloon(struct virtio_balloon *vb, size_t num)
+ {
++	const size_t pfn_capacity = ARRAY_SIZE(vb->pfns);
+ 	unsigned int num_allocated_pages;
+ 	struct page *page, *next;
+ 	unsigned int num_pfns;
+ 	LIST_HEAD(pages);
+ 
+ 	/* We can only do one array worth at a time. */
+-	num = min(num, ARRAY_SIZE(vb->pfns));
++	num = min(num, pfn_capacity);
+ 
+ 	for (num_pfns = 0; num_pfns < num;
+ 	     num_pfns += VIRTIO_BALLOON_PAGES_PER_PAGE) {
+@@ -303,13 +304,14 @@
+ 
+ static unsigned int leak_balloon(struct virtio_balloon *vb, size_t num)
+ {
++	const size_t pfn_capacity = ARRAY_SIZE(vb->pfns);
+ 	unsigned int num_freed_pages;
+ 	struct page *page;
+ 	struct balloon_dev_info *vb_dev_info = &vb->vb_dev_info;
+ 	LIST_HEAD(pages);
+ 
+ 	/* We can only do one array worth at a time. */
+-	num = min(num, ARRAY_SIZE(vb->pfns));
++	num = min(num, pfn_capacity);
+ 
+ 	mutex_lock(&vb->balloon_lock);
+ 	/* We can't release more pages than taken */

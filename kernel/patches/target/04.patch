@@ -1,0 +1,25 @@
+--- a/Makefile
++++ b/Makefile
+@@ -813,6 +813,11 @@
+ endif
+ 
+ CC_FLAGS_DIALECT := -std=c23
++# GCC enables the selected x86 named address spaces through -fasm.
++# Keep finalized C23 semantics and match the architecture capability probe.
++ifdef CONFIG_CC_HAS_NAMED_AS
++CC_FLAGS_DIALECT += -fasm
++endif
+ # Allow including a tagged struct or union anonymously in another struct/union.
+ CC_FLAGS_DIALECT += $(CONFIG_CC_MS_EXTENSIONS)
+ export CC_FLAGS_DIALECT
+--- a/arch/x86/Kconfig
++++ b/arch/x86/Kconfig
+@@ -2333,7 +2333,7 @@
+ endmenu
+ 
+ config CC_HAS_NAMED_AS
+-	def_bool $(success,echo 'int __seg_fs fs; int __seg_gs gs;' | $(CC) -x c - -S -o /dev/null)
++	def_bool $(success,echo 'int __seg_fs fs; int __seg_gs gs;' | $(CC) -std=c23 -fasm -Werror -x c - -S -o /dev/null)
+ 	depends on CC_IS_GCC
+ 
+ #

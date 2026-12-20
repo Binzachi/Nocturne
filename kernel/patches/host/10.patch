@@ -1,0 +1,35 @@
+--- a/scripts/asn1_compiler.c
++++ b/scripts/asn1_compiler.c
+@@ -198,7 +198,7 @@
+ };
+ 
+ static const char *filename;
+-static const char *grammar_name;
++static char *grammar_name;
+ static const char *outputname;
+ static const char *headername;
+ 
+@@ -409,7 +409,7 @@
+ 
+ 			/* Handle string tokens */
+ 			if (isalpha(*p)) {
+-				const char **dir;
++				const char *const *dir;
+ 
+ 				/* Can be a directive, type name or element
+ 				 * name.  Find the end of the name.
+--- a/scripts/kconfig/confdata.c
++++ b/scripts/kconfig/confdata.c
+@@ -394,10 +394,10 @@
+ 	FILE *in = NULL;
+ 	char   *line = NULL;
+ 	size_t  line_asize = 0;
+-	char *p, *val;
++	char *p, *val, *sym_name;
+ 	struct symbol *sym;
+ 	int def_flags;
+-	const char *warn_unknown, *sym_name;
++	const char *warn_unknown;
+ 
+ 	warn_unknown = getenv("KCONFIG_WARN_UNKNOWN_SYMBOLS");
+ 	if (name) {

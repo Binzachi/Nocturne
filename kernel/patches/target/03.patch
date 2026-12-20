@@ -1,0 +1,192 @@
+--- a/arch/x86/include/asm/bitops.h
++++ b/arch/x86/include/asm/bitops.h
+@@ -65,7 +65,7 @@
+ static __always_inline void
+ arch___set_bit(unsigned long nr, volatile unsigned long *addr)
+ {
+-	asm volatile(__ASM_SIZE(bts) " %1,%0" : : ADDR, "Ir" (nr) : "memory");
++	__asm__ volatile(__ASM_SIZE(bts) " %1,%0" : : ADDR, "Ir" (nr) : "memory");
+ }
+ 
+ static __always_inline void
+@@ -91,7 +91,7 @@
+ static __always_inline void
+ arch___clear_bit(unsigned long nr, volatile unsigned long *addr)
+ {
+-	asm volatile(__ASM_SIZE(btr) " %1,%0" : : ADDR, "Ir" (nr) : "memory");
++	__asm__ volatile(__ASM_SIZE(btr) " %1,%0" : : ADDR, "Ir" (nr) : "memory");
+ }
+ 
+ static __always_inline bool arch_xor_unlock_is_negative_byte(unsigned long mask,
+@@ -114,7 +114,7 @@
+ static __always_inline void
+ arch___change_bit(unsigned long nr, volatile unsigned long *addr)
+ {
+-	asm volatile(__ASM_SIZE(btc) " %1,%0" : : ADDR, "Ir" (nr) : "memory");
++	__asm__ volatile(__ASM_SIZE(btc) " %1,%0" : : ADDR, "Ir" (nr) : "memory");
+ }
+ 
+ static __always_inline void
+@@ -147,7 +147,7 @@
+ {
+ 	bool oldbit;
+ 
+-	asm(__ASM_SIZE(bts) " %2,%1"
++	__asm__(__ASM_SIZE(bts) " %2,%1"
+ 	    : "=@ccc" (oldbit)
+ 	    : ADDR, "Ir" (nr) : "memory");
+ 	return oldbit;
+@@ -172,7 +172,7 @@
+ {
+ 	bool oldbit;
+ 
+-	asm volatile(__ASM_SIZE(btr) " %2,%1"
++	__asm__ volatile(__ASM_SIZE(btr) " %2,%1"
+ 		     : "=@ccc" (oldbit)
+ 		     : ADDR, "Ir" (nr) : "memory");
+ 	return oldbit;
+@@ -183,7 +183,7 @@
+ {
+ 	bool oldbit;
+ 
+-	asm volatile(__ASM_SIZE(btc) " %2,%1"
++	__asm__ volatile(__ASM_SIZE(btc) " %2,%1"
+ 		     : "=@ccc" (oldbit)
+ 		     : ADDR, "Ir" (nr) : "memory");
+ 
+@@ -206,7 +206,7 @@
+ {
+ 	bool oldbit;
+ 
+-	asm volatile("testb %2,%1"
++	__asm__ volatile("testb %2,%1"
+ 		     : "=@ccnz" (oldbit)
+ 		     : "m" (((unsigned char *)addr)[nr >> 3]),
+ 		       "i" (1 << (nr & 7))
+@@ -219,7 +219,7 @@
+ {
+ 	bool oldbit;
+ 
+-	asm volatile(__ASM_SIZE(bt) " %2,%1"
++	__asm__ volatile(__ASM_SIZE(bt) " %2,%1"
+ 		     : "=@ccc" (oldbit)
+ 		     : "m" (*(unsigned long *)addr), "Ir" (nr) : "memory");
+ 
+@@ -242,7 +242,7 @@
+ 
+ static __always_inline __attribute_const__ unsigned long variable__ffs(unsigned long word)
+ {
+-	asm("tzcnt %1,%0"
++	__asm__("tzcnt %1,%0"
+ 		: "=r" (word)
+ 		: ASM_INPUT_RM (word));
+ 	return word;
+@@ -286,7 +286,7 @@
+ 	if (__builtin_constant_p(word))
+ 		return BITS_PER_LONG - 1 - __builtin_clzl(word);
+ 
+-	asm("bsr %1,%0"
++	__asm__("bsr %1,%0"
+ 	    : "=r" (word)
+ 	    : ASM_INPUT_RM (word));
+ 	return word;
+@@ -309,15 +309,15 @@
+ 	 * We cannot do this on 32 bits because at the very least some
+ 	 * 486 CPUs did not behave this way.
+ 	 */
+-	asm("bsfl %1,%0"
++	__asm__("bsfl %1,%0"
+ 	    : "=r" (r)
+ 	    : ASM_INPUT_RM (x), "0" (-1));
+ #elif defined(CONFIG_X86_CMOV)
+-	asm("bsfl %1,%0\n\t"
++	__asm__("bsfl %1,%0\n\t"
+ 	    "cmovzl %2,%0"
+ 	    : "=&r" (r) : "rm" (x), "r" (-1));
+ #else
+-	asm("bsfl %1,%0\n\t"
++	__asm__("bsfl %1,%0\n\t"
+ 	    "jnz 1f\n\t"
+ 	    "movl $-1,%0\n"
+ 	    "1:" : "=r" (r) : "rm" (x));
+@@ -366,15 +366,15 @@
+ 	 * We cannot do this on 32 bits because at the very least some
+ 	 * 486 CPUs did not behave this way.
+ 	 */
+-	asm("bsrl %1,%0"
++	__asm__("bsrl %1,%0"
+ 	    : "=r" (r)
+ 	    : ASM_INPUT_RM (x), "0" (-1));
+ #elif defined(CONFIG_X86_CMOV)
+-	asm("bsrl %1,%0\n\t"
++	__asm__("bsrl %1,%0\n\t"
+ 	    "cmovzl %2,%0"
+ 	    : "=&r" (r) : "rm" (x), "rm" (-1));
+ #else
+-	asm("bsrl %1,%0\n\t"
++	__asm__("bsrl %1,%0\n\t"
+ 	    "jnz 1f\n\t"
+ 	    "movl $-1,%0\n"
+ 	    "1:" : "=r" (r) : "rm" (x));
+@@ -405,7 +405,7 @@
+ 	 * dest reg is undefined if x==0, but their CPU architect says its
+ 	 * value is written to set it to the same as before.
+ 	 */
+-	asm("bsrq %1,%q0"
++	__asm__("bsrq %1,%q0"
+ 	    : "+r" (bitpos)
+ 	    : ASM_INPUT_RM (x));
+ 	return bitpos + 1;
+--- a/arch/x86/include/asm/rmwcc.h
++++ b/arch/x86/include/asm/rmwcc.h
+@@ -4,7 +4,7 @@
+ 
+ #include <linux/args.h>
+ 
+-#define __CLOBBERS_MEM(clb...)	"memory", ## clb
++#define __CLOBBERS_MEM(...)	"memory" __VA_OPT__(,) __VA_ARGS__
+ 
+ #define __GEN_RMWcc(fullop, _var, cc, clobbers, ...)			\
+ ({									\
+@@ -21,7 +21,7 @@
+ #define GEN_UNARY_RMWcc_3(op, var, cc)					\
+ 	GEN_UNARY_RMWcc_4(op, var, cc, "%[var]")
+ 
+-#define GEN_UNARY_RMWcc(X...)	CONCATENATE(GEN_UNARY_RMWcc_, COUNT_ARGS(X))(X)
++#define GEN_UNARY_RMWcc(...)	CONCATENATE(GEN_UNARY_RMWcc_, COUNT_ARGS(__VA_ARGS__))(__VA_ARGS__)
+ 
+ #define GEN_BINARY_RMWcc_6(op, var, cc, vcon, _val, arg0)		\
+ 	__GEN_RMWcc(op " %[val], " arg0, var, cc,			\
+@@ -30,14 +30,14 @@
+ #define GEN_BINARY_RMWcc_5(op, var, cc, vcon, val)			\
+ 	GEN_BINARY_RMWcc_6(op, var, cc, vcon, val, "%[var]")
+ 
+-#define GEN_BINARY_RMWcc(X...)	CONCATENATE(GEN_BINARY_RMWcc_, COUNT_ARGS(X))(X)
++#define GEN_BINARY_RMWcc(...)	CONCATENATE(GEN_BINARY_RMWcc_, COUNT_ARGS(__VA_ARGS__))(__VA_ARGS__)
+ 
+-#define GEN_UNARY_SUFFIXED_RMWcc(op, suffix, var, cc, clobbers...)	\
++#define GEN_UNARY_SUFFIXED_RMWcc(op, suffix, var, cc, ...)	\
+ 	__GEN_RMWcc(op " %[var]\n\t" suffix, var, cc,			\
+-		    __CLOBBERS_MEM(clobbers))
++		    __CLOBBERS_MEM(__VA_ARGS__))
+ 
+-#define GEN_BINARY_SUFFIXED_RMWcc(op, suffix, var, cc, vcon, _val, clobbers...)\
++#define GEN_BINARY_SUFFIXED_RMWcc(op, suffix, var, cc, vcon, _val, ...)\
+ 	__GEN_RMWcc(op " %[val], %[var]\n\t" suffix, var, cc,		\
+-		    __CLOBBERS_MEM(clobbers), [val] vcon (_val))
++		    __CLOBBERS_MEM(__VA_ARGS__), [val] vcon (_val))
+ 
+ #endif /* _ASM_X86_RMWcc */
+--- a/include/linux/args.h
++++ b/include/linux/args.h
+@@ -18,8 +18,8 @@
+  */
+ 
+ /* This counts to 15. Any more, it will return 16th argument. */
+-#define __COUNT_ARGS(_0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _n, X...) _n
+-#define COUNT_ARGS(X...) __COUNT_ARGS(, ##X, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0)
++#define __COUNT_ARGS(_0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _n, ...) _n
++#define COUNT_ARGS(...) __COUNT_ARGS(0 __VA_OPT__(,) __VA_ARGS__, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0)
+ 
+ /* Concatenate two parameters, but allow them to be expanded beforehand. */
+ #define __CONCAT(a, b) a ## b

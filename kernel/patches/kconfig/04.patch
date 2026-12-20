@@ -1,0 +1,322 @@
+--- a/scripts/kconfig/conf.c
++++ b/scripts/kconfig/conf.c
+@@ -5,6 +5,7 @@
+ 
+ #include <ctype.h>
+ #include <limits.h>
++#include <inttypes.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -59,29 +60,46 @@
+ 
+ static void strip(char *str)
+ {
+-	char *p = str;
+-	int l;
+-
+-	while ((isspace(*p)))
+-		p++;
+-	l = strlen(p);
+-	if (p != str)
+-		memmove(str, p, l + 1);
+-	if (!l)
+-		return;
+-	p = str + l - 1;
+-	while ((isspace(*p)))
+-		*p-- = 0;
+-}
+-
+-/* Helper function to facilitate fgets() by Jean Sacren. */
+-static void xfgets(char *str, int size, FILE *in)
+-{
+-	if (!fgets(str, size, in))
+-		fprintf(stderr, "\nError in reading or end of file.\n");
+-
+-	if (!tty_stdio)
+-		printf("%s", str);
++	const char *start = str;
++	while (isspace((unsigned char)*start))
++		++start;
++	size_t length = strlen(start);
++	while (length && isspace((unsigned char)start[length - 1]))
++		--length;
++	if (start != str)
++		memmove(str, start, length);
++	str[length] = '\0';
++}
++
++/* Read one complete answer within the existing input storage capacity.
++ * Preserve a clean EOF as an empty/default answer, not a read failure.
++ */
++static void read_answer(void)
++{
++	if (fflush(stdout) == EOF) {
++		perror("configuration prompt");
++		exit(EXIT_FAILURE);
++	}
++	size_t used = 0;
++	int ch;
++	while ((ch = fgetc(stdin)) != EOF && ch != '\n') {
++		if (ch == '\0' || used >= sizeof(line) - 2) {
++			fprintf(stderr, "error: invalid or oversized configuration answer\n");
++			exit(EXIT_FAILURE);
++		}
++		line[used++] = (char)(unsigned char)ch;
++	}
++	if (ferror(stdin)) {
++		perror("configuration input");
++		exit(EXIT_FAILURE);
++	}
++	/* Normalize an unterminated final answer without losing its last byte. */
++	line[used++] = '\n';
++	line[used] = '\0';
++	if (!tty_stdio && fputs(line, stdout) == EOF) {
++		perror("configuration answer output");
++		exit(EXIT_FAILURE);
++	}
+ }
+ 
+ static void set_randconfig_seed(void)
+@@ -323,8 +341,7 @@
+ 		}
+ 		/* fall through */
+ 	default:
+-		fflush(stdout);
+-		xfgets(line, sizeof(line), stdin);
++		read_answer();
+ 		break;
+ 	}
+ 
+@@ -443,6 +460,10 @@
+ 		}
+ 		if (sym_set_tristate_value(sym, newval))
+ 			return 0;
++		if (feof(stdin)) {
++			fprintf(stderr, "error: no valid answer for %s at end of input\n", sym->name);
++			exit(EXIT_FAILURE);
++		}
+ help:
+ 		print_help(menu);
+ 	}
+@@ -450,17 +471,14 @@
+ 
+ static void conf_choice(struct menu *menu)
+ {
+-	struct symbol *def_sym;
+ 	struct menu *child;
+-	bool is_new = false;
+-
+-	while (1) {
+-		int cnt, def;
+-
++
++	for (;;) {
++		size_t count = 0, selected = 0, default_index = 0;
++		bool is_new = false;
++		bool member_help = false;
+ 		printf("%*s%s\n", indent - 1, "", menu_get_prompt(menu));
+-		def_sym = sym_calc_choice(menu);
+-		cnt = def = 0;
+-		line[0] = 0;
++		struct symbol *def_sym = sym_calc_choice(menu);
+ 		for (child = menu->list; child; child = child->next) {
+ 			if (!menu_is_visible(child))
+ 				continue;
+@@ -468,67 +486,81 @@
+ 				printf("%*c %s\n", indent, '*', menu_get_prompt(child));
+ 				continue;
+ 			}
+-			cnt++;
++			++count;
+ 			if (child->sym == def_sym) {
+-				def = cnt;
++				default_index = count;
+ 				printf("%*c", indent, '>');
+-			} else
++			} else {
+ 				printf("%*c", indent, ' ');
+-			printf(" %d. %s (%s)", cnt, menu_get_prompt(child),
+-			       child->sym->name);
++			}
++			printf(" %zu. %s (%s)", count, menu_get_prompt(child), child->sym->name);
+ 			if (!sym_has_value(child->sym)) {
+ 				is_new = true;
+ 				printf(" (NEW)");
+ 			}
+ 			printf("\n");
+ 		}
+-		/* Nothing to ask if none of the choice values is visible. */
+-		if (!cnt)
++		if (!count)
+ 			return;
+ 		printf("%*schoice", indent - 1, "");
+-		if (cnt == 1) {
++		if (count == 1) {
+ 			printf("[1]: 1\n");
+-			goto conf_childs;
+-		}
+-		printf("[1-%d?]: ", cnt);
+-		switch (input_mode) {
+-		case oldconfig:
+-		case syncconfig:
+-			if (!is_new) {
+-				cnt = def;
+-				printf("%d\n", cnt);
+-				break;
+-			}
+-			/* fall through */
+-		case oldaskconfig:
+-			fflush(stdout);
+-			xfgets(line, sizeof(line), stdin);
+-			strip(line);
+-			if (line[0] == '?') {
+-				print_help(menu);
+-				continue;
+-			}
+-			if (!line[0])
+-				cnt = def;
+-			else if (isdigit(line[0]))
+-				cnt = atoi(line);
+-			else
+-				continue;
+-			break;
+-		default:
+-			break;
+-		}
+-
+-	conf_childs:
++			selected = 1;
++		} else {
++			printf("[1-%zu?]: ", count);
++			switch (input_mode) {
++			case oldconfig:
++			case syncconfig:
++				if (!is_new) {
++					selected = default_index;
++					printf("%zu\n", selected);
++					break;
++				}
++				[[fallthrough]];
++			case oldaskconfig:
++				read_answer();
++				strip(line);
++				if (!strcmp(line, "?")) {
++					print_help(menu);
++					continue;
++				}
++				if (!line[0]) {
++					selected = default_index;
++				} else if (line[0] >= '0' && line[0] <= '9') {
++					char *end;
++					errno = 0;
++					uintmax_t value = strtoumax(line, &end, 10);
++					if (!errno && value && value <= count &&
++					    (!*end || !strcmp(end, "?"))) {
++						selected = (size_t)value;
++						member_help = *end == '?';
++					}
++				}
++				if (!selected && !feof(stdin)) {
++					fprintf(stderr, "error: invalid choice answer\n");
++					continue;
++				}
++				break;
++			default:
++				selected = default_index;
++				break;
++			}
++		}
++		if (!selected || selected > count) {
++			fprintf(stderr, "error: no valid configuration choice\n");
++			exit(EXIT_FAILURE);
++		}
+ 		for (child = menu->list; child; child = child->next) {
+ 			if (!child->sym || !menu_is_visible(child))
+ 				continue;
+-			if (!--cnt)
+-				break;
+-		}
+-		if (!child)
+-			continue;
+-		if (line[0] && line[strlen(line) - 1] == '?') {
++			if (!--selected)
++				break;
++		}
++		if (!child) {
++			fprintf(stderr, "error: configuration choice changed during selection\n");
++			exit(EXIT_FAILURE);
++		}
++		if (member_help) {
+ 			print_help(child);
+ 			continue;
+ 		}
+--- a/scripts/kconfig/confdata.c
++++ b/scripts/kconfig/confdata.c
+@@ -203,17 +203,34 @@
+ 
+ static void conf_message(const char *fmt, ...)
+ {
+-	va_list ap;
+-	char buf[4096];
+-
+ 	if (!conf_message_callback)
+ 		return;
+-
++	char local[256];
++	char *message = local;
++	va_list ap, retry;
+ 	va_start(ap, fmt);
+-
+-	vsnprintf(buf, sizeof(buf), fmt, ap);
+-	conf_message_callback(buf);
++	va_copy(retry, ap);
++	int length = vsnprintf(local, sizeof(local), fmt, ap);
+ 	va_end(ap);
++	if (length < 0) {
++		va_end(retry);
++		fprintf(stderr, "error: configuration message formatting failed\n");
++		exit(EXIT_FAILURE);
++	}
++	if ((size_t)length >= sizeof(local)) {
++		message = xmalloc((size_t)length + 1);
++		int repeated = vsnprintf(message, (size_t)length + 1, fmt, retry);
++		if (repeated != length) {
++			va_end(retry);
++			free(message);
++			fprintf(stderr, "error: configuration message formatting changed\n");
++			exit(EXIT_FAILURE);
++		}
++	}
++	va_end(retry);
++	conf_message_callback(message);
++	if (message != local)
++		free(message);
+ }
+ 
+ static void conf_changed_input_warning(const char *s)
+--- a/scripts/kconfig/expr.c
++++ b/scripts/kconfig/expr.c
+@@ -916,7 +916,7 @@
+ 		kind = k_signed;
+ 		break;
+ 	}
+-	return !errno && !*tail && tail > str && isxdigit(tail[-1])
++	return !errno && !*tail && tail > str && isxdigit((unsigned char)tail[-1])
+ 	       ? kind : k_string;
+ }
+ 
+--- a/scripts/kconfig/menu.c
++++ b/scripts/kconfig/menu.c
+@@ -196,9 +196,9 @@
+ {
+ 	struct property *prop = menu_add_prop(type, NULL, dep);
+ 
+-	if (isspace(*prompt)) {
++	if (isspace((unsigned char)*prompt)) {
+ 		prop_warn(prop, "leading whitespace ignored");
+-		while (isspace(*prompt))
++		while (isspace((unsigned char)*prompt))
+ 			prompt++;
+ 	}
+ 	if (current_entry->prompt)

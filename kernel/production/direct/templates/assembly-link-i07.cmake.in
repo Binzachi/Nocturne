@@ -1,0 +1,523 @@
+# Source-backed x86 assembly and newly reachable link/archive rules.
+# The frozen I15 generated-header boundary remains transitional.
+
+function(nocturne_i07_assembly relative source_relative)
+    set(output "${CMAKE_CURRENT_BINARY_DIR}/${relative}")
+    set(input "${KERNEL_SOURCE}/${source_relative}")
+    set(raw "${output}.raw.d")
+    set(depfile "${output}.d")
+    get_filename_component(parent "${output}" DIRECTORY)
+    file(MAKE_DIRECTORY "${parent}")
+    add_custom_command(OUTPUT "${output}"
+        COMMAND "${KERNEL_CC}" ${ARGN}
+            -MMD -MF "${raw}" -MT "${output}" -c -o "${output}" "${input}"
+        COMMAND "${CMAKE_COMMAND}" -E cmake_transform_depfile Ninja gccdepfile
+            "${CMAKE_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}"
+            "${CMAKE_BINARY_DIR}" "${KERNEL_GENERATED_ROOT}" "${raw}" "${depfile}"
+        COMMAND "${CMAKE_COMMAND}" -E rm -f "${raw}"
+        DEPENDS "${input}" ${frozen_inputs}
+            "${KERNEL_CC}" "${KERNEL_FRONTEND}" "${KERNEL_ASSEMBLER}"
+            "${KERNEL_SYSTEM_AS}" "${CMAKE_COMMAND}"
+        DEPFILE "${depfile}"
+        WORKING_DIRECTORY "${KERNEL_GENERATED_ROOT}"
+        COMMENT "I07 ASM ${relative}" VERBATIM)
+endfunction()
+
+nocturne_i07_assembly("arch/x86/coco/tdx/tdcall.o" "arch/x86/coco/tdx/tdcall.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/coco/tdx" "-Iarch/x86/coco/tdx" "-DKBUILD_MODFILE=\"arch/x86/coco/tdx/tdcall\"" "-DKBUILD_MODNAME=\"tdcall\"" "-D__KBUILD_MODNAME=tdcall")
+
+nocturne_i07_assembly("arch/x86/crypto/aegis128-aesni-asm.o" "arch/x86/crypto/aegis128-aesni-asm.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"aegis128_aesni\"" "-D__KBUILD_MODNAME=aegis128_aesni")
+
+nocturne_i07_assembly("arch/x86/crypto/aes-ctr-avx-x86_64.o" "arch/x86/crypto/aes-ctr-avx-x86_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"aesni_intel\"" "-D__KBUILD_MODNAME=aesni_intel")
+
+nocturne_i07_assembly("arch/x86/crypto/aes-gcm-aesni-x86_64.o" "arch/x86/crypto/aes-gcm-aesni-x86_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"aesni_intel\"" "-D__KBUILD_MODNAME=aesni_intel")
+
+nocturne_i07_assembly("arch/x86/crypto/aes-gcm-vaes-avx2.o" "arch/x86/crypto/aes-gcm-vaes-avx2.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"aesni_intel\"" "-D__KBUILD_MODNAME=aesni_intel")
+
+nocturne_i07_assembly("arch/x86/crypto/aes-gcm-vaes-avx512.o" "arch/x86/crypto/aes-gcm-vaes-avx512.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"aesni_intel\"" "-D__KBUILD_MODNAME=aesni_intel")
+
+nocturne_i07_assembly("arch/x86/crypto/aes-xts-avx-x86_64.o" "arch/x86/crypto/aes-xts-avx-x86_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"aesni_intel\"" "-D__KBUILD_MODNAME=aesni_intel")
+
+nocturne_i07_assembly("arch/x86/crypto/aesni-intel_asm.o" "arch/x86/crypto/aesni-intel_asm.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"aesni_intel\"" "-D__KBUILD_MODNAME=aesni_intel")
+
+nocturne_i07_assembly("arch/x86/crypto/aria-aesni-avx-asm_64.o" "arch/x86/crypto/aria-aesni-avx-asm_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"aria_aesni_avx_x86_64\"" "-D__KBUILD_MODNAME=aria_aesni_avx_x86_64")
+
+nocturne_i07_assembly("arch/x86/crypto/aria-aesni-avx2-asm_64.o" "arch/x86/crypto/aria-aesni-avx2-asm_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"aria_aesni_avx2_x86_64\"" "-D__KBUILD_MODNAME=aria_aesni_avx2_x86_64")
+
+nocturne_i07_assembly("arch/x86/crypto/aria-gfni-avx512-asm_64.o" "arch/x86/crypto/aria-gfni-avx512-asm_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"aria_gfni_avx512_x86_64\"" "-D__KBUILD_MODNAME=aria_gfni_avx512_x86_64")
+
+nocturne_i07_assembly("arch/x86/crypto/blowfish-x86_64-asm_64.o" "arch/x86/crypto/blowfish-x86_64-asm_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"blowfish_x86_64\"" "-D__KBUILD_MODNAME=blowfish_x86_64")
+
+nocturne_i07_assembly("arch/x86/crypto/camellia-aesni-avx-asm_64.o" "arch/x86/crypto/camellia-aesni-avx-asm_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"camellia_aesni_avx_x86_64\"" "-D__KBUILD_MODNAME=camellia_aesni_avx_x86_64")
+
+nocturne_i07_assembly("arch/x86/crypto/camellia-aesni-avx2-asm_64.o" "arch/x86/crypto/camellia-aesni-avx2-asm_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"camellia_aesni_avx2\"" "-D__KBUILD_MODNAME=camellia_aesni_avx2")
+
+nocturne_i07_assembly("arch/x86/crypto/camellia-x86_64-asm_64.o" "arch/x86/crypto/camellia-x86_64-asm_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"camellia_x86_64\"" "-D__KBUILD_MODNAME=camellia_x86_64")
+
+nocturne_i07_assembly("arch/x86/crypto/cast5-avx-x86_64-asm_64.o" "arch/x86/crypto/cast5-avx-x86_64-asm_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"cast5_avx_x86_64\"" "-D__KBUILD_MODNAME=cast5_avx_x86_64")
+
+nocturne_i07_assembly("arch/x86/crypto/cast6-avx-x86_64-asm_64.o" "arch/x86/crypto/cast6-avx-x86_64-asm_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"cast6_avx_x86_64\"" "-D__KBUILD_MODNAME=cast6_avx_x86_64")
+
+nocturne_i07_assembly("arch/x86/crypto/serpent-avx-x86_64-asm_64.o" "arch/x86/crypto/serpent-avx-x86_64-asm_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"serpent_avx_x86_64\"" "-D__KBUILD_MODNAME=serpent_avx_x86_64")
+
+nocturne_i07_assembly("arch/x86/crypto/serpent-avx2-asm_64.o" "arch/x86/crypto/serpent-avx2-asm_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"serpent_avx2\"" "-D__KBUILD_MODNAME=serpent_avx2")
+
+nocturne_i07_assembly("arch/x86/crypto/serpent-sse2-x86_64-asm_64.o" "arch/x86/crypto/serpent-sse2-x86_64-asm_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"serpent_sse2_x86_64\"" "-D__KBUILD_MODNAME=serpent_sse2_x86_64")
+
+nocturne_i07_assembly("arch/x86/crypto/sm4-aesni-avx-asm_64.o" "arch/x86/crypto/sm4-aesni-avx-asm_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"sm4_aesni_avx_x86_64\"" "-D__KBUILD_MODNAME=sm4_aesni_avx_x86_64")
+
+nocturne_i07_assembly("arch/x86/crypto/sm4-aesni-avx2-asm_64.o" "arch/x86/crypto/sm4-aesni-avx2-asm_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"sm4_aesni_avx2_x86_64\"" "-D__KBUILD_MODNAME=sm4_aesni_avx2_x86_64")
+
+nocturne_i07_assembly("arch/x86/crypto/twofish-avx-x86_64-asm_64.o" "arch/x86/crypto/twofish-avx-x86_64-asm_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"twofish_avx_x86_64\"" "-D__KBUILD_MODNAME=twofish_avx_x86_64")
+
+nocturne_i07_assembly("arch/x86/crypto/twofish-x86_64-asm_64-3way.o" "arch/x86/crypto/twofish-x86_64-asm_64-3way.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"twofish_x86_64_3way\"" "-D__KBUILD_MODNAME=twofish_x86_64_3way")
+
+nocturne_i07_assembly("arch/x86/crypto/twofish-x86_64-asm_64.o" "arch/x86/crypto/twofish-x86_64-asm_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/crypto" "-Iarch/x86/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"twofish_x86_64\"" "-D__KBUILD_MODNAME=twofish_x86_64")
+
+nocturne_i07_assembly("arch/x86/entry/entry.o" "arch/x86/entry/entry.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/entry" "-Iarch/x86/entry" "-DKBUILD_MODFILE=\"arch/x86/entry/entry\"" "-DKBUILD_MODNAME=\"entry\"" "-D__KBUILD_MODNAME=entry")
+
+nocturne_i07_assembly("arch/x86/entry/entry_64.o" "arch/x86/entry/entry_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/entry" "-Iarch/x86/entry" "-DKBUILD_MODFILE=\"arch/x86/entry/entry_64\"" "-DKBUILD_MODNAME=\"entry_64\"" "-D__KBUILD_MODNAME=entry_64")
+
+nocturne_i07_assembly("arch/x86/entry/entry_64_fred.o" "arch/x86/entry/entry_64_fred.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/entry" "-Iarch/x86/entry" "-DKBUILD_MODFILE=\"arch/x86/entry/entry_64_fred\"" "-DKBUILD_MODNAME=\"entry_64_fred\"" "-D__KBUILD_MODNAME=entry_64_fred")
+
+nocturne_i07_assembly("arch/x86/entry/thunk.o" "arch/x86/entry/thunk.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/entry" "-Iarch/x86/entry" "-DKBUILD_MODFILE=\"arch/x86/entry/thunk\"" "-DKBUILD_MODNAME=\"thunk\"" "-D__KBUILD_MODNAME=thunk")
+
+nocturne_i07_assembly("arch/x86/kernel/ftrace_64.o" "arch/x86/kernel/ftrace_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/kernel" "-Iarch/x86/kernel" "-DKBUILD_MODFILE=\"arch/x86/kernel/ftrace_64\"" "-DKBUILD_MODNAME=\"ftrace_64\"" "-D__KBUILD_MODNAME=ftrace_64")
+
+nocturne_i07_assembly("arch/x86/kernel/head_64.o" "arch/x86/kernel/head_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/kernel" "-Iarch/x86/kernel" "-DKBUILD_MODFILE=\"arch/x86/kernel/head_64\"" "-DKBUILD_MODNAME=\"head_64\"" "-D__KBUILD_MODNAME=head_64")
+
+nocturne_i07_assembly("arch/x86/kernel/ibt_selftest.o" "arch/x86/kernel/ibt_selftest.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/kernel" "-Iarch/x86/kernel" "-DKBUILD_MODFILE=\"arch/x86/kernel/ibt_selftest\"" "-DKBUILD_MODNAME=\"ibt_selftest\"" "-D__KBUILD_MODNAME=ibt_selftest")
+
+nocturne_i07_assembly("arch/x86/kernel/irqflags.o" "arch/x86/kernel/irqflags.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/kernel" "-Iarch/x86/kernel" "-DKBUILD_MODFILE=\"arch/x86/kernel/irqflags\"" "-DKBUILD_MODNAME=\"irqflags\"" "-D__KBUILD_MODNAME=irqflags")
+
+nocturne_i07_assembly("arch/x86/kernel/relocate_kernel_64.o" "arch/x86/kernel/relocate_kernel_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/kernel" "-Iarch/x86/kernel" "-DKBUILD_MODFILE=\"arch/x86/kernel/relocate_kernel_64\"" "-DKBUILD_MODNAME=\"relocate_kernel_64\"" "-D__KBUILD_MODNAME=relocate_kernel_64")
+
+nocturne_i07_assembly("arch/x86/kernel/acpi/madt_playdead.o" "arch/x86/kernel/acpi/madt_playdead.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/kernel/acpi" "-Iarch/x86/kernel/acpi" "-DKBUILD_MODFILE=\"arch/x86/kernel/acpi/madt_playdead\"" "-DKBUILD_MODNAME=\"madt_playdead\"" "-D__KBUILD_MODNAME=madt_playdead")
+
+nocturne_i07_assembly("arch/x86/kernel/acpi/wakeup_64.o" "arch/x86/kernel/acpi/wakeup_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/kernel/acpi" "-Iarch/x86/kernel/acpi" "-DKBUILD_MODFILE=\"arch/x86/kernel/acpi/wakeup_64\"" "-DKBUILD_MODNAME=\"wakeup_64\"" "-D__KBUILD_MODNAME=wakeup_64")
+
+nocturne_i07_assembly("arch/x86/kvm/svm/vmenter.o" "arch/x86/kvm/svm/vmenter.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-iquote" "arch/x86/kvm" "-I${KERNEL_SOURCE}/arch/x86/kvm" "-Iarch/x86/kvm" "-DMODULE" "-DKBUILD_MODNAME=\"kvm_amd\"" "-D__KBUILD_MODNAME=kvm_amd")
+
+nocturne_i07_assembly("arch/x86/kvm/vmx/vmenter.o" "arch/x86/kvm/vmx/vmenter.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-iquote" "arch/x86/kvm" "-I${KERNEL_SOURCE}/arch/x86/kvm" "-Iarch/x86/kvm" "-DMODULE" "-DKBUILD_MODNAME=\"kvm_intel\"" "-D__KBUILD_MODNAME=kvm_intel")
+
+nocturne_i07_assembly("arch/x86/lib/bhi.o" "arch/x86/lib/bhi.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/lib" "-Iarch/x86/lib" "-DKBUILD_MODFILE=\"arch/x86/lib/bhi\"" "-DKBUILD_MODNAME=\"bhi\"" "-D__KBUILD_MODNAME=bhi")
+
+nocturne_i07_assembly("arch/x86/lib/clear_page_64.o" "arch/x86/lib/clear_page_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/lib" "-Iarch/x86/lib" "-DKBUILD_MODFILE=\"arch/x86/lib/clear_page_64\"" "-DKBUILD_MODNAME=\"clear_page_64\"" "-D__KBUILD_MODNAME=clear_page_64")
+
+nocturne_i07_assembly("arch/x86/lib/cmpxchg16b_emu.o" "arch/x86/lib/cmpxchg16b_emu.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/lib" "-Iarch/x86/lib" "-DKBUILD_MODFILE=\"arch/x86/lib/cmpxchg16b_emu\"" "-DKBUILD_MODNAME=\"cmpxchg16b_emu\"" "-D__KBUILD_MODNAME=cmpxchg16b_emu")
+
+nocturne_i07_assembly("arch/x86/lib/copy_mc_64.o" "arch/x86/lib/copy_mc_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/lib" "-Iarch/x86/lib" "-DKBUILD_MODFILE=\"arch/x86/lib/copy_mc_64\"" "-DKBUILD_MODNAME=\"copy_mc_64\"" "-D__KBUILD_MODNAME=copy_mc_64")
+
+nocturne_i07_assembly("arch/x86/lib/copy_page_64.o" "arch/x86/lib/copy_page_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/lib" "-Iarch/x86/lib" "-DKBUILD_MODFILE=\"arch/x86/lib/copy_page_64\"" "-DKBUILD_MODNAME=\"copy_page_64\"" "-D__KBUILD_MODNAME=copy_page_64")
+
+nocturne_i07_assembly("arch/x86/lib/copy_user_64.o" "arch/x86/lib/copy_user_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/lib" "-Iarch/x86/lib" "-DKBUILD_MODFILE=\"arch/x86/lib/copy_user_64\"" "-DKBUILD_MODNAME=\"copy_user_64\"" "-D__KBUILD_MODNAME=copy_user_64")
+
+nocturne_i07_assembly("arch/x86/lib/copy_user_uncached_64.o" "arch/x86/lib/copy_user_uncached_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/lib" "-Iarch/x86/lib" "-DKBUILD_MODFILE=\"arch/x86/lib/copy_user_uncached_64\"" "-DKBUILD_MODNAME=\"copy_user_uncached_64\"" "-D__KBUILD_MODNAME=copy_user_uncached_64")
+
+nocturne_i07_assembly("arch/x86/lib/csum-copy_64.o" "arch/x86/lib/csum-copy_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/lib" "-Iarch/x86/lib" "-DKBUILD_MODFILE=\"arch/x86/lib/csum-copy_64\"" "-DKBUILD_MODNAME=\"csum_copy_64\"" "-D__KBUILD_MODNAME=csum_copy_64")
+
+nocturne_i07_assembly("arch/x86/lib/getuser.o" "arch/x86/lib/getuser.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/lib" "-Iarch/x86/lib" "-DKBUILD_MODFILE=\"arch/x86/lib/getuser\"" "-DKBUILD_MODNAME=\"getuser\"" "-D__KBUILD_MODNAME=getuser")
+
+nocturne_i07_assembly("arch/x86/lib/hweight.o" "arch/x86/lib/hweight.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/lib" "-Iarch/x86/lib" "-DKBUILD_MODFILE=\"arch/x86/lib/hweight\"" "-DKBUILD_MODNAME=\"hweight\"" "-D__KBUILD_MODNAME=hweight")
+
+nocturne_i07_assembly("arch/x86/lib/memcpy_64.o" "arch/x86/lib/memcpy_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/lib" "-Iarch/x86/lib" "-DKBUILD_MODFILE=\"arch/x86/lib/memcpy_64\"" "-DKBUILD_MODNAME=\"memcpy_64\"" "-D__KBUILD_MODNAME=memcpy_64")
+
+nocturne_i07_assembly("arch/x86/lib/memmove_64.o" "arch/x86/lib/memmove_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/lib" "-Iarch/x86/lib" "-DKBUILD_MODFILE=\"arch/x86/lib/memmove_64\"" "-DKBUILD_MODNAME=\"memmove_64\"" "-D__KBUILD_MODNAME=memmove_64")
+
+nocturne_i07_assembly("arch/x86/lib/memset_64.o" "arch/x86/lib/memset_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/lib" "-Iarch/x86/lib" "-DKBUILD_MODFILE=\"arch/x86/lib/memset_64\"" "-DKBUILD_MODNAME=\"memset_64\"" "-D__KBUILD_MODNAME=memset_64")
+
+nocturne_i07_assembly("arch/x86/lib/msr-reg.o" "arch/x86/lib/msr-reg.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/lib" "-Iarch/x86/lib" "-DKBUILD_MODFILE=\"arch/x86/lib/msr-reg\"" "-DKBUILD_MODNAME=\"msr_reg\"" "-D__KBUILD_MODNAME=msr_reg")
+
+nocturne_i07_assembly("arch/x86/lib/putuser.o" "arch/x86/lib/putuser.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/lib" "-Iarch/x86/lib" "-DKBUILD_MODFILE=\"arch/x86/lib/putuser\"" "-DKBUILD_MODNAME=\"putuser\"" "-D__KBUILD_MODNAME=putuser")
+
+nocturne_i07_assembly("arch/x86/lib/retpoline.o" "arch/x86/lib/retpoline.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/lib" "-Iarch/x86/lib" "-DKBUILD_MODFILE=\"arch/x86/lib/retpoline\"" "-DKBUILD_MODNAME=\"retpoline\"" "-D__KBUILD_MODNAME=retpoline")
+
+nocturne_i07_assembly("arch/x86/mm/mem_encrypt_boot.o" "arch/x86/mm/mem_encrypt_boot.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/mm" "-Iarch/x86/mm" "-DKBUILD_MODFILE=\"arch/x86/mm/mem_encrypt_boot\"" "-DKBUILD_MODNAME=\"mem_encrypt_boot\"" "-D__KBUILD_MODNAME=mem_encrypt_boot")
+
+nocturne_i07_assembly("arch/x86/net/bpf_timed_may_goto.o" "arch/x86/net/bpf_timed_may_goto.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/net" "-Iarch/x86/net" "-DKBUILD_MODFILE=\"arch/x86/net/bpf_timed_may_goto\"" "-DKBUILD_MODNAME=\"bpf_timed_may_goto\"" "-D__KBUILD_MODNAME=bpf_timed_may_goto")
+
+nocturne_i07_assembly("arch/x86/platform/efi/efi_stub_64.o" "arch/x86/platform/efi/efi_stub_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/platform/efi" "-Iarch/x86/platform/efi" "-DKBUILD_MODFILE=\"arch/x86/platform/efi/efi_stub_64\"" "-DKBUILD_MODNAME=\"efi_stub_64\"" "-D__KBUILD_MODNAME=efi_stub_64")
+
+nocturne_i07_assembly("arch/x86/platform/pvh/head.o" "arch/x86/platform/pvh/head.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/platform/pvh" "-Iarch/x86/platform/pvh" "-DKBUILD_MODFILE=\"arch/x86/platform/pvh/head\"" "-DKBUILD_MODNAME=\"head\"" "-D__KBUILD_MODNAME=head")
+
+nocturne_i07_assembly("arch/x86/power/hibernate_asm_64.o" "arch/x86/power/hibernate_asm_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/power" "-Iarch/x86/power" "-DKBUILD_MODFILE=\"arch/x86/power/hibernate_asm_64\"" "-DKBUILD_MODNAME=\"hibernate_asm_64\"" "-D__KBUILD_MODNAME=hibernate_asm_64")
+
+nocturne_i07_assembly("arch/x86/virt/vmx/tdx/seamcall.o" "arch/x86/virt/vmx/tdx/seamcall.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/virt/vmx/tdx" "-Iarch/x86/virt/vmx/tdx" "-DKBUILD_MODFILE=\"arch/x86/virt/vmx/tdx/seamcall\"" "-DKBUILD_MODNAME=\"seamcall\"" "-D__KBUILD_MODNAME=seamcall")
+
+nocturne_i07_assembly("arch/x86/xen/xen-asm.o" "arch/x86/xen/xen-asm.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/arch/x86/xen" "-Iarch/x86/xen" "-DKBUILD_MODFILE=\"arch/x86/xen/xen-asm\"" "-DKBUILD_MODNAME=\"xen_asm\"" "-D__KBUILD_MODNAME=xen_asm")
+
+nocturne_i07_assembly("lib/crc/x86/crc16-msb-pclmul.o" "lib/crc/x86/crc16-msb-pclmul.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crc" "-Ilib/crc" "-DKBUILD_MODFILE=\"lib/crc/crc-t10dif\"" "-DKBUILD_MODNAME=\"crc_t10dif\"" "-D__KBUILD_MODNAME=crc_t10dif")
+
+nocturne_i07_assembly("lib/crc/x86/crc32-pclmul.o" "lib/crc/x86/crc32-pclmul.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crc" "-Ilib/crc" "-DKBUILD_MODFILE=\"lib/crc/crc32\"" "-DKBUILD_MODNAME=\"crc32\"" "-D__KBUILD_MODNAME=crc32")
+
+nocturne_i07_assembly("lib/crc/x86/crc32c-3way.o" "lib/crc/x86/crc32c-3way.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crc" "-Ilib/crc" "-DKBUILD_MODFILE=\"lib/crc/crc32\"" "-DKBUILD_MODNAME=\"crc32\"" "-D__KBUILD_MODNAME=crc32")
+
+nocturne_i07_assembly("lib/crc/x86/crc64-pclmul.o" "lib/crc/x86/crc64-pclmul.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crc" "-Ilib/crc" "-DKBUILD_MODFILE=\"lib/crc/crc64\"" "-DKBUILD_MODNAME=\"crc64\"" "-D__KBUILD_MODNAME=crc64")
+
+nocturne_i07_assembly("lib/crypto/x86/aes-aesni.o" "lib/crypto/x86/aes-aesni.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crypto" "-Ilib/crypto" "-DKBUILD_MODFILE=\"lib/crypto/libaes\"" "-DKBUILD_MODNAME=\"libaes\"" "-D__KBUILD_MODNAME=libaes")
+
+nocturne_i07_assembly("lib/crypto/x86/blake2s-core.o" "lib/crypto/x86/blake2s-core.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crypto" "-Ilib/crypto" "-DKBUILD_MODFILE=\"lib/crypto/blake2s-core\"" "-DKBUILD_MODNAME=\"blake2s_core\"" "-D__KBUILD_MODNAME=blake2s_core")
+
+nocturne_i07_assembly("lib/crypto/x86/chacha-avx2-x86_64.o" "lib/crypto/x86/chacha-avx2-x86_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crypto" "-Ilib/crypto" "-DKBUILD_MODFILE=\"lib/crypto/libchacha\"" "-DKBUILD_MODNAME=\"libchacha\"" "-D__KBUILD_MODNAME=libchacha")
+
+nocturne_i07_assembly("lib/crypto/x86/chacha-avx512vl-x86_64.o" "lib/crypto/x86/chacha-avx512vl-x86_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crypto" "-Ilib/crypto" "-DKBUILD_MODFILE=\"lib/crypto/libchacha\"" "-DKBUILD_MODNAME=\"libchacha\"" "-D__KBUILD_MODNAME=libchacha")
+
+nocturne_i07_assembly("lib/crypto/x86/chacha-ssse3-x86_64.o" "lib/crypto/x86/chacha-ssse3-x86_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crypto" "-Ilib/crypto" "-DKBUILD_MODFILE=\"lib/crypto/libchacha\"" "-DKBUILD_MODNAME=\"libchacha\"" "-D__KBUILD_MODNAME=libchacha")
+
+nocturne_i07_assembly("lib/crypto/x86/ghash-pclmul.o" "lib/crypto/x86/ghash-pclmul.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crypto" "-Ilib/crypto" "-DKBUILD_MODFILE=\"lib/crypto/libgf128hash\"" "-DKBUILD_MODNAME=\"libgf128hash\"" "-D__KBUILD_MODNAME=libgf128hash")
+
+nocturne_i07_assembly("lib/crypto/x86/nh-avx2.o" "lib/crypto/x86/nh-avx2.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crypto" "-Ilib/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"libnh\"" "-D__KBUILD_MODNAME=libnh")
+
+nocturne_i07_assembly("lib/crypto/x86/nh-sse2.o" "lib/crypto/x86/nh-sse2.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crypto" "-Ilib/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"libnh\"" "-D__KBUILD_MODNAME=libnh")
+
+nocturne_i07_assembly("lib/crypto/x86/polyval-pclmul-avx.o" "lib/crypto/x86/polyval-pclmul-avx.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crypto" "-Ilib/crypto" "-DKBUILD_MODFILE=\"lib/crypto/libgf128hash\"" "-DKBUILD_MODNAME=\"libgf128hash\"" "-D__KBUILD_MODNAME=libgf128hash")
+
+nocturne_i07_assembly("lib/crypto/x86/sha1-avx2-asm.o" "lib/crypto/x86/sha1-avx2-asm.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crypto" "-Ilib/crypto" "-DKBUILD_MODFILE=\"lib/crypto/libsha1\"" "-DKBUILD_MODNAME=\"libsha1\"" "-D__KBUILD_MODNAME=libsha1")
+
+nocturne_i07_assembly("lib/crypto/x86/sha1-ni-asm.o" "lib/crypto/x86/sha1-ni-asm.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crypto" "-Ilib/crypto" "-DKBUILD_MODFILE=\"lib/crypto/libsha1\"" "-DKBUILD_MODNAME=\"libsha1\"" "-D__KBUILD_MODNAME=libsha1")
+
+nocturne_i07_assembly("lib/crypto/x86/sha1-ssse3-and-avx.o" "lib/crypto/x86/sha1-ssse3-and-avx.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crypto" "-Ilib/crypto" "-DKBUILD_MODFILE=\"lib/crypto/libsha1\"" "-DKBUILD_MODNAME=\"libsha1\"" "-D__KBUILD_MODNAME=libsha1")
+
+nocturne_i07_assembly("lib/crypto/x86/sha256-avx-asm.o" "lib/crypto/x86/sha256-avx-asm.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crypto" "-Ilib/crypto" "-DKBUILD_MODFILE=\"lib/crypto/libsha256\"" "-DKBUILD_MODNAME=\"libsha256\"" "-D__KBUILD_MODNAME=libsha256")
+
+nocturne_i07_assembly("lib/crypto/x86/sha256-avx2-asm.o" "lib/crypto/x86/sha256-avx2-asm.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crypto" "-Ilib/crypto" "-DKBUILD_MODFILE=\"lib/crypto/libsha256\"" "-DKBUILD_MODNAME=\"libsha256\"" "-D__KBUILD_MODNAME=libsha256")
+
+nocturne_i07_assembly("lib/crypto/x86/sha256-ni-asm.o" "lib/crypto/x86/sha256-ni-asm.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crypto" "-Ilib/crypto" "-DKBUILD_MODFILE=\"lib/crypto/libsha256\"" "-DKBUILD_MODNAME=\"libsha256\"" "-D__KBUILD_MODNAME=libsha256")
+
+nocturne_i07_assembly("lib/crypto/x86/sha256-ssse3-asm.o" "lib/crypto/x86/sha256-ssse3-asm.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crypto" "-Ilib/crypto" "-DKBUILD_MODFILE=\"lib/crypto/libsha256\"" "-DKBUILD_MODNAME=\"libsha256\"" "-D__KBUILD_MODNAME=libsha256")
+
+nocturne_i07_assembly("lib/crypto/x86/sha512-avx-asm.o" "lib/crypto/x86/sha512-avx-asm.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crypto" "-Ilib/crypto" "-DKBUILD_MODFILE=\"lib/crypto/libsha512\"" "-DKBUILD_MODNAME=\"libsha512\"" "-D__KBUILD_MODNAME=libsha512")
+
+nocturne_i07_assembly("lib/crypto/x86/sha512-avx2-asm.o" "lib/crypto/x86/sha512-avx2-asm.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crypto" "-Ilib/crypto" "-DKBUILD_MODFILE=\"lib/crypto/libsha512\"" "-DKBUILD_MODNAME=\"libsha512\"" "-D__KBUILD_MODNAME=libsha512")
+
+nocturne_i07_assembly("lib/crypto/x86/sha512-ssse3-asm.o" "lib/crypto/x86/sha512-ssse3-asm.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crypto" "-Ilib/crypto" "-DKBUILD_MODFILE=\"lib/crypto/libsha512\"" "-DKBUILD_MODNAME=\"libsha512\"" "-D__KBUILD_MODNAME=libsha512")
+
+nocturne_i07_assembly("lib/crypto/x86/sm3-avx-asm_64.o" "lib/crypto/x86/sm3-avx-asm_64.S"
+    "-B${KERNEL_CC_PREFIX}/" "-B${KERNEL_RUNTIME_PREFIX}/" "-nostdinc" "-I${KERNEL_SOURCE}/arch/x86/include" "-I./arch/x86/include/generated" "-I${KERNEL_SOURCE}/include" "-I./include" "-I${KERNEL_SOURCE}/arch/x86/include/uapi" "-I./arch/x86/include/generated/uapi" "-I${KERNEL_SOURCE}/include/uapi" "-I./include/generated/uapi" "-include" "${KERNEL_SOURCE}/include/linux/compiler-version.h" "-include" "${KERNEL_SOURCE}/include/linux/kconfig.h" "-D__KERNEL__" "-fmacro-prefix-map=${KERNEL_SOURCE}/=" "-D__ASSEMBLY__" "-fno-PIE" "-m64" "-DCC_USING_FENTRY" "-g" "-gdwarf-5" "-gz=zstd" "-I${KERNEL_SOURCE}/lib/crypto" "-Ilib/crypto" "-DMODULE" "-DKBUILD_MODNAME=\"libsm3\"" "-D__KBUILD_MODNAME=libsm3")
+
+nocturne_i06_relocate("arch/x86/crypto/aegis128-aesni.o"
+    "arch/x86/crypto/aegis128-aesni-asm.o" "arch/x86/crypto/aegis128-aesni-glue.o")
+
+nocturne_i06_relocate("arch/x86/crypto/aesni-intel.o"
+    "arch/x86/crypto/aesni-intel_asm.o" "arch/x86/crypto/aesni-intel_glue.o" "arch/x86/crypto/aes-ctr-avx-x86_64.o" "arch/x86/crypto/aes-gcm-aesni-x86_64.o" "arch/x86/crypto/aes-gcm-vaes-avx2.o" "arch/x86/crypto/aes-gcm-vaes-avx512.o" "arch/x86/crypto/aes-xts-avx-x86_64.o")
+
+nocturne_i06_relocate("arch/x86/crypto/aria-aesni-avx-x86_64.o"
+    "arch/x86/crypto/aria-aesni-avx-asm_64.o" "arch/x86/crypto/aria_aesni_avx_glue.o")
+
+nocturne_i06_relocate("arch/x86/crypto/aria-aesni-avx2-x86_64.o"
+    "arch/x86/crypto/aria-aesni-avx2-asm_64.o" "arch/x86/crypto/aria_aesni_avx2_glue.o")
+
+nocturne_i06_relocate("arch/x86/crypto/aria-gfni-avx512-x86_64.o"
+    "arch/x86/crypto/aria-gfni-avx512-asm_64.o" "arch/x86/crypto/aria_gfni_avx512_glue.o")
+
+nocturne_i06_relocate("arch/x86/crypto/blowfish-x86_64.o"
+    "arch/x86/crypto/blowfish-x86_64-asm_64.o" "arch/x86/crypto/blowfish_glue.o")
+
+nocturne_i06_relocate("arch/x86/crypto/camellia-aesni-avx-x86_64.o"
+    "arch/x86/crypto/camellia-aesni-avx-asm_64.o" "arch/x86/crypto/camellia_aesni_avx_glue.o")
+
+nocturne_i06_relocate("arch/x86/crypto/camellia-aesni-avx2.o"
+    "arch/x86/crypto/camellia-aesni-avx2-asm_64.o" "arch/x86/crypto/camellia_aesni_avx2_glue.o")
+
+nocturne_i06_relocate("arch/x86/crypto/camellia-x86_64.o"
+    "arch/x86/crypto/camellia-x86_64-asm_64.o" "arch/x86/crypto/camellia_glue.o")
+
+nocturne_i06_relocate("arch/x86/crypto/cast5-avx-x86_64.o"
+    "arch/x86/crypto/cast5-avx-x86_64-asm_64.o" "arch/x86/crypto/cast5_avx_glue.o")
+
+nocturne_i06_relocate("arch/x86/crypto/cast6-avx-x86_64.o"
+    "arch/x86/crypto/cast6-avx-x86_64-asm_64.o" "arch/x86/crypto/cast6_avx_glue.o")
+
+nocturne_i06_relocate("arch/x86/crypto/serpent-avx-x86_64.o"
+    "arch/x86/crypto/serpent-avx-x86_64-asm_64.o" "arch/x86/crypto/serpent_avx_glue.o")
+
+nocturne_i06_relocate("arch/x86/crypto/serpent-avx2.o"
+    "arch/x86/crypto/serpent-avx2-asm_64.o" "arch/x86/crypto/serpent_avx2_glue.o")
+
+nocturne_i06_relocate("arch/x86/crypto/serpent-sse2-x86_64.o"
+    "arch/x86/crypto/serpent-sse2-x86_64-asm_64.o" "arch/x86/crypto/serpent_sse2_glue.o")
+
+nocturne_i06_relocate("arch/x86/crypto/sm4-aesni-avx-x86_64.o"
+    "arch/x86/crypto/sm4-aesni-avx-asm_64.o" "arch/x86/crypto/sm4_aesni_avx_glue.o")
+
+nocturne_i06_relocate("arch/x86/crypto/sm4-aesni-avx2-x86_64.o"
+    "arch/x86/crypto/sm4-aesni-avx2-asm_64.o" "arch/x86/crypto/sm4_aesni_avx2_glue.o")
+
+nocturne_i06_relocate("arch/x86/crypto/twofish-avx-x86_64.o"
+    "arch/x86/crypto/twofish-avx-x86_64-asm_64.o" "arch/x86/crypto/twofish_avx_glue.o")
+
+nocturne_i06_relocate("arch/x86/crypto/twofish-x86_64-3way.o"
+    "arch/x86/crypto/twofish-x86_64-asm_64-3way.o" "arch/x86/crypto/twofish_glue_3way.o")
+
+nocturne_i06_relocate("arch/x86/crypto/twofish-x86_64.o"
+    "arch/x86/crypto/twofish-x86_64-asm_64.o" "arch/x86/crypto/twofish_glue.o")
+
+nocturne_i06_relocate("arch/x86/kvm/kvm-amd.o"
+    "arch/x86/kvm/svm/svm.o" "arch/x86/kvm/svm/vmenter.o" "arch/x86/kvm/svm/pmu.o" "arch/x86/kvm/svm/nested.o" "arch/x86/kvm/svm/avic.o" "arch/x86/kvm/svm/sev.o" "arch/x86/kvm/svm/hyperv.o" "arch/x86/kvm/svm/svm_onhyperv.o")
+
+nocturne_i06_relocate("arch/x86/kvm/kvm-intel.o"
+    "arch/x86/kvm/vmx/vmx.o" "arch/x86/kvm/vmx/vmenter.o" "arch/x86/kvm/vmx/pmu_intel.o" "arch/x86/kvm/vmx/vmcs12.o" "arch/x86/kvm/vmx/nested.o" "arch/x86/kvm/vmx/posted_intr.o" "arch/x86/kvm/vmx/main.o" "arch/x86/kvm/vmx/sgx.o" "arch/x86/kvm/vmx/hyperv.o" "arch/x86/kvm/vmx/hyperv_evmcs.o" "arch/x86/kvm/vmx/tdx.o" "arch/x86/kvm/vmx/vmx_onhyperv.o")
+
+nocturne_i06_relocate("lib/crypto/libnh.o"
+    "lib/crypto/nh.o" "lib/crypto/x86/nh-sse2.o" "lib/crypto/x86/nh-avx2.o")
+
+nocturne_i06_relocate("lib/crypto/libsm3.o"
+    "lib/crypto/sm3.o" "lib/crypto/x86/sm3-avx-asm_64.o")
+
+nocturne_i06_archive("arch/x86/coco/tdx/built-in.a" "cDPrST"
+    "arch/x86/coco/tdx/debug.o" "arch/x86/coco/tdx/tdcall.o" "arch/x86/coco/tdx/tdx.o" "arch/x86/coco/tdx/tdx-shared.o")
+
+nocturne_i06_archive("arch/x86/kernel/acpi/built-in.a" "cDPrST"
+    "arch/x86/kernel/acpi/boot.o" "arch/x86/kernel/acpi/sleep.o" "arch/x86/kernel/acpi/wakeup_64.o" "arch/x86/kernel/acpi/apei.o" "arch/x86/kernel/acpi/cppc.o" "arch/x86/kernel/acpi/madt_wakeup.o" "arch/x86/kernel/acpi/madt_playdead.o" "arch/x86/kernel/acpi/cstate.o")
+
+nocturne_i06_archive("arch/x86/lib/built-in.a" "cDPrST"
+    "arch/x86/lib/msr-smp.o" "arch/x86/lib/cache-smp.o" "arch/x86/lib/msr.o" "arch/x86/lib/msr-reg.o" "arch/x86/lib/msr-reg-export.o" "arch/x86/lib/hweight.o" "arch/x86/lib/iomem.o")
+
+nocturne_i06_archive("arch/x86/lib/lib.a" "cDPrsT"
+    "arch/x86/lib/bhi.o" "arch/x86/lib/clear_page_64.o" "arch/x86/lib/cmdline.o" "arch/x86/lib/cmpxchg16b_emu.o" "arch/x86/lib/copy_mc.o" "arch/x86/lib/copy_mc_64.o" "arch/x86/lib/copy_page_64.o" "arch/x86/lib/copy_user_64.o" "arch/x86/lib/copy_user_uncached_64.o" "arch/x86/lib/cpu.o" "arch/x86/lib/csum-copy_64.o" "arch/x86/lib/csum-partial_64.o" "arch/x86/lib/csum-wrappers_64.o" "arch/x86/lib/delay.o" "arch/x86/lib/getuser.o" "arch/x86/lib/inat.o" "arch/x86/lib/insn-eval.o" "arch/x86/lib/insn.o" "arch/x86/lib/kaslr.o" "arch/x86/lib/memcpy_64.o" "arch/x86/lib/memmove_64.o" "arch/x86/lib/memset_64.o" "arch/x86/lib/misc.o" "arch/x86/lib/pc-conf-reg.o" "arch/x86/lib/putuser.o" "arch/x86/lib/retpoline.o" "arch/x86/lib/usercopy.o" "arch/x86/lib/usercopy_64.o")
+
+nocturne_i06_archive("arch/x86/mm/built-in.a" "cDPrST"
+    "arch/x86/mm/init.o" "arch/x86/mm/init_64.o" "arch/x86/mm/fault.o" "arch/x86/mm/ioremap.o" "arch/x86/mm/extable.o" "arch/x86/mm/mmap.o" "arch/x86/mm/pgtable.o" "arch/x86/mm/physaddr.o" "arch/x86/mm/tlb.o" "arch/x86/mm/cpu_entry_area.o" "arch/x86/mm/maccess.o" "arch/x86/mm/pgprot.o" "arch/x86/mm/pat/built-in.a" "arch/x86/mm/hugetlbpage.o" "arch/x86/mm/dump_pagetables.o" "arch/x86/mm/kmmio.o" "arch/x86/mm/pf_in.o" "arch/x86/mm/mmio-mod.o" "arch/x86/mm/numa.o" "arch/x86/mm/srat.o" "arch/x86/mm/pkeys.o" "arch/x86/mm/kaslr.o" "arch/x86/mm/pti.o" "arch/x86/mm/mem_encrypt.o" "arch/x86/mm/mem_encrypt_amd.o" "arch/x86/mm/mem_encrypt_boot.o")
+
+nocturne_i06_archive("arch/x86/net/built-in.a" "cDPrST"
+    "arch/x86/net/bpf_jit_comp.o" "arch/x86/net/bpf_timed_may_goto.o")
+
+nocturne_i06_archive("arch/x86/platform/efi/built-in.a" "cDPrST"
+    "arch/x86/platform/efi/memmap.o" "arch/x86/platform/efi/quirks.o" "arch/x86/platform/efi/efi.o" "arch/x86/platform/efi/efi_64.o" "arch/x86/platform/efi/efi_stub_64.o" "arch/x86/platform/efi/runtime-map.o")
+
+nocturne_i06_archive("arch/x86/platform/pvh/built-in.a" "cDPrST"
+    "arch/x86/platform/pvh/enlighten.o" "arch/x86/platform/pvh/head.o")
+
+nocturne_i06_archive("arch/x86/power/built-in.a" "cDPrST"
+    "arch/x86/power/cpu.o" "arch/x86/power/hibernate_64.o" "arch/x86/power/hibernate_asm_64.o" "arch/x86/power/hibernate.o")
+
+nocturne_i06_archive("arch/x86/virt/vmx/tdx/built-in.a" "cDPrST"
+    "arch/x86/virt/vmx/tdx/seamcall.o" "arch/x86/virt/vmx/tdx/seamldr.o" "arch/x86/virt/vmx/tdx/tdx.o")
+
+nocturne_i06_archive("arch/x86/xen/built-in.a" "cDPrST"
+    "arch/x86/xen/enlighten.o" "arch/x86/xen/mmu.o" "arch/x86/xen/time.o" "arch/x86/xen/grant-table.o" "arch/x86/xen/suspend.o" "arch/x86/xen/enlighten_hvm.o" "arch/x86/xen/mmu_hvm.o" "arch/x86/xen/suspend_hvm.o" "arch/x86/xen/platform-pci-unplug.o" "arch/x86/xen/setup.o" "arch/x86/xen/apic.o" "arch/x86/xen/pmu.o" "arch/x86/xen/suspend_pv.o" "arch/x86/xen/p2m.o" "arch/x86/xen/enlighten_pv.o" "arch/x86/xen/mmu_pv.o" "arch/x86/xen/irq.o" "arch/x86/xen/multicalls.o" "arch/x86/xen/xen-asm.o" "arch/x86/xen/enlighten_pvh.o" "arch/x86/xen/trace.o" "arch/x86/xen/smp.o" "arch/x86/xen/smp_hvm.o" "arch/x86/xen/smp_pv.o" "arch/x86/xen/spinlock.o" "arch/x86/xen/efi.o")
+
+nocturne_i06_archive("lib/crc/built-in.a" "cDPrST"
+    "lib/crc/crc16.o" "lib/crc/crc-ccitt.o" "lib/crc/crc-t10dif-main.o" "lib/crc/x86/crc16-msb-pclmul.o" "lib/crc/crc32-main.o" "lib/crc/x86/crc32-pclmul.o" "lib/crc/x86/crc32c-3way.o" "lib/crc/crc64-main.o" "lib/crc/x86/crc64-pclmul.o" "lib/crc/tests/built-in.a")
+
+nocturne_i06_archive("arch/x86/coco/built-in.a" "cDPrST"
+    "arch/x86/coco/core.o" "arch/x86/coco/tdx/built-in.a" "arch/x86/coco/sev/built-in.a")
+
+nocturne_i06_archive("arch/x86/platform/built-in.a" "cDPrST"
+    "arch/x86/platform/atom/built-in.a" "arch/x86/platform/ce4100/built-in.a" "arch/x86/platform/efi/built-in.a" "arch/x86/platform/geode/built-in.a" "arch/x86/platform/iris/built-in.a" "arch/x86/platform/intel/built-in.a" "arch/x86/platform/intel-mid/built-in.a" "arch/x86/platform/intel-quark/built-in.a" "arch/x86/platform/olpc/built-in.a" "arch/x86/platform/scx200/built-in.a" "arch/x86/platform/ts5500/built-in.a" "arch/x86/platform/uv/built-in.a")
+
+nocturne_i06_archive("arch/x86/virt/vmx/built-in.a" "cDPrST"
+    "arch/x86/virt/vmx/tdx/built-in.a")
+
+nocturne_i06_archive("arch/x86/virt/built-in.a" "cDPrST"
+    "arch/x86/virt/svm/built-in.a" "arch/x86/virt/vmx/built-in.a" "arch/x86/virt/hw.o")
+
+add_custom_target(kernel_i07 ALL DEPENDS
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/coco/tdx/tdcall.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/aegis128-aesni-asm.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/aes-ctr-avx-x86_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/aes-gcm-aesni-x86_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/aes-gcm-vaes-avx2.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/aes-gcm-vaes-avx512.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/aes-xts-avx-x86_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/aesni-intel_asm.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/aria-aesni-avx-asm_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/aria-aesni-avx2-asm_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/aria-gfni-avx512-asm_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/blowfish-x86_64-asm_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/camellia-aesni-avx-asm_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/camellia-aesni-avx2-asm_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/camellia-x86_64-asm_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/cast5-avx-x86_64-asm_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/cast6-avx-x86_64-asm_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/serpent-avx-x86_64-asm_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/serpent-avx2-asm_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/serpent-sse2-x86_64-asm_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/sm4-aesni-avx-asm_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/sm4-aesni-avx2-asm_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/twofish-avx-x86_64-asm_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/twofish-x86_64-asm_64-3way.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/twofish-x86_64-asm_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/entry/entry.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/entry/entry_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/entry/entry_64_fred.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/entry/thunk.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/kernel/ftrace_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/kernel/head_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/kernel/ibt_selftest.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/kernel/irqflags.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/kernel/relocate_kernel_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/kernel/acpi/madt_playdead.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/kernel/acpi/wakeup_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/kvm/svm/vmenter.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/kvm/vmx/vmenter.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/lib/bhi.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/lib/clear_page_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/lib/cmpxchg16b_emu.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/lib/copy_mc_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/lib/copy_page_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/lib/copy_user_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/lib/copy_user_uncached_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/lib/csum-copy_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/lib/getuser.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/lib/hweight.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/lib/memcpy_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/lib/memmove_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/lib/memset_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/lib/msr-reg.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/lib/putuser.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/lib/retpoline.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/mm/mem_encrypt_boot.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/net/bpf_timed_may_goto.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/platform/efi/efi_stub_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/platform/pvh/head.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/power/hibernate_asm_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/virt/vmx/tdx/seamcall.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/xen/xen-asm.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crc/x86/crc16-msb-pclmul.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crc/x86/crc32-pclmul.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crc/x86/crc32c-3way.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crc/x86/crc64-pclmul.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crypto/x86/aes-aesni.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crypto/x86/blake2s-core.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crypto/x86/chacha-avx2-x86_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crypto/x86/chacha-avx512vl-x86_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crypto/x86/chacha-ssse3-x86_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crypto/x86/ghash-pclmul.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crypto/x86/nh-avx2.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crypto/x86/nh-sse2.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crypto/x86/polyval-pclmul-avx.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crypto/x86/sha1-avx2-asm.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crypto/x86/sha1-ni-asm.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crypto/x86/sha1-ssse3-and-avx.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crypto/x86/sha256-avx-asm.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crypto/x86/sha256-avx2-asm.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crypto/x86/sha256-ni-asm.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crypto/x86/sha256-ssse3-asm.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crypto/x86/sha512-avx-asm.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crypto/x86/sha512-avx2-asm.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crypto/x86/sha512-ssse3-asm.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crypto/x86/sm3-avx-asm_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/aegis128-aesni.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/aesni-intel.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/aria-aesni-avx-x86_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/aria-aesni-avx2-x86_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/aria-gfni-avx512-x86_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/blowfish-x86_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/camellia-aesni-avx-x86_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/camellia-aesni-avx2.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/camellia-x86_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/cast5-avx-x86_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/cast6-avx-x86_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/serpent-avx-x86_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/serpent-avx2.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/serpent-sse2-x86_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/sm4-aesni-avx-x86_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/sm4-aesni-avx2-x86_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/twofish-avx-x86_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/twofish-x86_64-3way.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/crypto/twofish-x86_64.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/kvm/kvm-amd.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/kvm/kvm-intel.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crypto/libnh.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crypto/libsm3.o"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/coco/tdx/built-in.a"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/kernel/acpi/built-in.a"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/lib/built-in.a"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/lib/lib.a"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/mm/built-in.a"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/net/built-in.a"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/platform/efi/built-in.a"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/platform/pvh/built-in.a"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/power/built-in.a"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/virt/vmx/tdx/built-in.a"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/xen/built-in.a"
+    "${CMAKE_CURRENT_BINARY_DIR}/lib/crc/built-in.a"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/coco/built-in.a"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/platform/built-in.a"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/virt/vmx/built-in.a"
+    "${CMAKE_CURRENT_BINARY_DIR}/arch/x86/virt/built-in.a"
+)

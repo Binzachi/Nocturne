@@ -1,0 +1,236 @@
+--- /dev/null
++++ b/scripts/kconfig/CMakeLists.txt
+@@ -0,0 +1,86 @@
++# SPDX-License-Identifier: GPL-2.0
++cmake_minimum_required(VERSION 3.21)
++
++if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_CURRENT_BINARY_DIR)
++    message(FATAL_ERROR "An out-of-source Kconfig build is required")
++endif()
++
++project(NocturneKconfig LANGUAGES C)
++
++if(NOT CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang)$")
++    message(FATAL_ERROR "The current candidate requires GCC or Clang")
++endif()
++
++if(NOT CMAKE_GENERATOR STREQUAL "Ninja")
++    message(FATAL_ERROR "The current candidate uses Ninja")
++endif()
++
++find_package(BISON REQUIRED)
++find_package(FLEX REQUIRED)
++
++set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
++
++set(parser_c "${CMAKE_CURRENT_BINARY_DIR}/parser.tab.c")
++set(parser_h "${CMAKE_CURRENT_BINARY_DIR}/parser.tab.h")
++set(lexer_c "${CMAKE_CURRENT_BINARY_DIR}/lexer.lex.c")
++
++add_custom_command(
++    OUTPUT "${parser_c}" "${parser_h}"
++    COMMAND "${BISON_EXECUTABLE}" -o "${parser_c}"
++            "--defines=${parser_h}" -t -l
++            "${CMAKE_CURRENT_SOURCE_DIR}/parser.y"
++    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/parser.y"
++    VERBATIM
++)
++
++add_custom_command(
++    OUTPUT "${lexer_c}"
++    COMMAND "${FLEX_EXECUTABLE}" "-o${lexer_c}" -L
++            "${CMAKE_CURRENT_SOURCE_DIR}/lexer.l"
++    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/lexer.l"
++    VERBATIM
++)
++
++set_source_files_properties("${lexer_c}" PROPERTIES
++    OBJECT_DEPENDS "${parser_h}"
++)
++
++add_executable(conf
++    conf.c
++    confdata.c
++    expr.c
++    menu.c
++    preprocess.c
++    symbol.c
++    util.c
++    "${lexer_c}"
++    "${parser_c}"
++    "${parser_h}"
++)
++
++set_target_properties(conf PROPERTIES
++    C_STANDARD 23
++    C_STANDARD_REQUIRED YES
++    C_EXTENSIONS NO
++)
++
++target_include_directories(conf PRIVATE
++    "${CMAKE_CURRENT_SOURCE_DIR}"
++    "${CMAKE_CURRENT_BINARY_DIR}"
++    "${CMAKE_CURRENT_SOURCE_DIR}/../include"
++)
++
++target_compile_definitions(conf PRIVATE _POSIX_C_SOURCE=200809L)
++
++target_compile_options(conf PRIVATE
++    -include "${CMAKE_CURRENT_SOURCE_DIR}/c23-mode.h"
++    -O2
++    -fomit-frame-pointer
++    -Wall
++    -Wextra
++    -Wpedantic
++    -Wmissing-prototypes
++    -Wstrict-prototypes
++)
++
++target_link_options(conf PRIVATE -fuse-ld=bfd)
+--- /dev/null
++++ b/scripts/kconfig/c23-mode.h
+@@ -0,0 +1,13 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++#ifndef NOCTURNE_KCONFIG_C23_MODE_H
++#define NOCTURNE_KCONFIG_C23_MODE_H
++
++#if !defined(__STDC_VERSION__) || __STDC_VERSION__ != 202311L
++#error "Kconfig requires finalized C23"
++#endif
++
++#if !defined(__STRICT_ANSI__)
++#error "Kconfig requires ISO C mode"
++#endif
++
++#endif
+--- a/scripts/kconfig/conf.c
++++ b/scripts/kconfig/conf.c
+@@ -311,7 +311,7 @@
+ 	line[1] = 0;
+ 
+ 	if (!sym_is_changeable(sym)) {
+-		printf("%s\n", def ?: "");
++		printf("%s\n", def ? def : "");
+ 		return 0;
+ 	}
+ 
+@@ -319,7 +319,7 @@
+ 	case oldconfig:
+ 	case syncconfig:
+ 		if (sym_has_value(sym)) {
+-			printf("%s\n", def ?: "");
++			printf("%s\n", def ? def : "");
+ 			return 0;
+ 		}
+ 		/* fall through */
+--- a/scripts/kconfig/confdata.c
++++ b/scripts/kconfig/confdata.c
+@@ -231,8 +231,11 @@
+ 		default:
+ 			return "n";
+ 		}
+-	default:
+-		return sym->def[S_DEF_USER].val ?: "";
++	default: {
++		const char *value = sym->def[S_DEF_USER].val;
++
++		return value ? value : "";
++	}
+ 	}
+ }
+ 
+--- a/scripts/kconfig/expr.c
++++ b/scripts/kconfig/expr.c
+@@ -16,7 +16,7 @@
+ 
+ #define DEBUG_EXPR	0
+ 
+-HASHTABLE_DEFINE(expr_hashtable, EXPR_HASHSIZE);
++HASHTABLE_DECLARE(expr_hashtable, EXPR_HASHSIZE) = {};
+ 
+ static struct expr *expr_eliminate_yn(struct expr *e);
+ 
+--- a/scripts/kconfig/lkc.h
++++ b/scripts/kconfig/lkc.h
+@@ -25,7 +25,9 @@
+ #endif
+ static inline const char *CONFIG_prefix(void)
+ {
+-	return getenv( "CONFIG_" ) ?: CONFIG_;
++	const char *prefix = getenv("CONFIG_");
++
++	return prefix ? prefix : CONFIG_;
+ }
+ #undef CONFIG_
+ #define CONFIG_ CONFIG_prefix()
+--- a/scripts/kconfig/parser.y
++++ b/scripts/kconfig/parser.y
+@@ -16,7 +16,11 @@
+ #include "internal.h"
+ #include "preprocess.h"
+ 
+-#define printd(mask, fmt...) if (cdebug & (mask)) printf(fmt)
++#define printd(mask, ...) \
++	do { \
++		if (cdebug & (mask)) \
++			printf(__VA_ARGS__); \
++	} while (0)
+ 
+ #define PRINTD		0x0001
+ #define DEBUG_PARSE	0x0002
+@@ -402,14 +406,19 @@
+ {
+ 	if (current_entry->help) {
+ 		free(current_entry->help);
++		const char *name = current_entry->sym->name;
++
+ 		zconf_error("'%s' defined with more than one help text",
+-			    current_entry->sym->name ?: "<choice>");
++			    name ? name : "<choice>");
+ 	}
+ 
+ 	/* Is the help text empty or all whitespace? */
+-	if ($2[strspn($2, " \f\n\r\t\v")] == '\0')
++	if ($2[strspn($2, " \f\n\r\t\v")] == '\0') {
++		const char *name = current_entry->sym->name;
++
+ 		zconf_error("'%s' defined with blank help text",
+-			    current_entry->sym->name ?: "<choice>");
++			    name ? name : "<choice>");
++	}
+ 
+ 	current_entry->help = $2;
+ };
+--- a/scripts/kconfig/preprocess.c
++++ b/scripts/kconfig/preprocess.c
+@@ -19,7 +19,7 @@
+ static char *expand_string_with_args(const char *in, int argc, char *argv[]);
+ static char *expand_string(const char *in);
+ 
+-static void __attribute__((noreturn)) pperror(const char *format, ...)
++[[noreturn]] static void pperror(const char *format, ...)
+ {
+ 	va_list ap;
+ 
+--- a/scripts/kconfig/symbol.c
++++ b/scripts/kconfig/symbol.c
+@@ -929,7 +929,7 @@
+ 	return !list_empty(&sym->choice_link);
+ }
+ 
+-HASHTABLE_DEFINE(sym_hashtable, SYMBOL_HASHSIZE);
++HASHTABLE_DECLARE(sym_hashtable, SYMBOL_HASHSIZE) = {};
+ 
+ struct symbol *sym_lookup(const char *name, int flags)
+ {
+--- a/scripts/kconfig/util.c
++++ b/scripts/kconfig/util.c
+@@ -14,7 +14,7 @@
+ #include "lkc.h"
+ 
+ /* hash table of all parsed Kconfig files */
+-static HASHTABLE_DEFINE(file_hashtable, 1U << 11);
++static HASHTABLE_DECLARE(file_hashtable, 1U << 11) = {};
+ 
+ struct file {
+ 	struct hlist_node node;

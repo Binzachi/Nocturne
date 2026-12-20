@@ -1,0 +1,55 @@
+--- a/tools/include/linux/compiler-gcc.h
++++ b/tools/include/linux/compiler-gcc.h
+@@ -10,12 +10,6 @@
+ #define GCC_VERSION (__GNUC__ * 10000		\
+ 		     + __GNUC_MINOR__ * 100	\
+ 		     + __GNUC_PATCHLEVEL__)
+-#endif
+-
+-#if __has_attribute(__fallthrough__)
+-# define fallthrough                    __attribute__((__fallthrough__))
+-#else
+-# define fallthrough                    do {} while (0)  /* fallthrough */
+ #endif
+ 
+ #if __has_attribute(__error__)
+--- a/tools/objtool/arch/x86/decode.c
++++ b/tools/objtool/arch/x86/decode.c
+@@ -361,7 +361,7 @@
+ 		switch (modrm_reg & 7) {
+ 		case 5:
+ 			imm = -imm;
+-			fallthrough;
++			[[fallthrough]];
+ 		case 0:
+ 			/* add/sub imm, %rsp */
+ 			ADD_OP(op) {
+@@ -429,7 +429,7 @@
+ 			break;
+ 		}
+ 
+-		fallthrough;
++		[[fallthrough]];
+ 	case 0x88:
+ 		if (!rex_w)
+ 			break;
+@@ -735,7 +735,7 @@
+ 			break;
+ 		}
+ 
+-		fallthrough;
++		[[fallthrough]];
+ 
+ 	case 0xca: /* retf */
+ 	case 0xcb: /* retf */
+--- a/tools/objtool/elf.c
++++ b/tools/objtool/elf.c
+@@ -576,7 +576,7 @@
+ 	struct section *symtab, *symtab_shndx, *sec;
+ 	struct symbol *sym, *pfunc, *file = NULL;
+ 	int symbols_nr, i;
+-	char *coldstr;
++	const char *coldstr;
+ 	Elf_Data *shndx_data = NULL;
+ 	Elf32_Word shndx;
+ 

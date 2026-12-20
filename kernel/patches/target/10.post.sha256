@@ -1,0 +1,2 @@
+86e0b1d441ed52151dd005a61df3d8f001f75bd42940d86d00f3ea92dba568d7  ./block/partitions/efi.c
+0a4b25eb79ec3db02a7b17fd0238e990cdedd9142748f1c4030840974253aa93  ./security/keys/trusted-keys/trusted_tpm2.c

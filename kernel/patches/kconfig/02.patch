@@ -1,0 +1,1490 @@
+--- a/scripts/kconfig/conf.c
++++ b/scripts/kconfig/conf.c
+@@ -154,8 +154,7 @@
+ 				 * this needs to have a lower priority than the
+ 				 * user input from KCONFIG_ALLCONFIG.
+ 				 */
+-				list_move_tail(&sym->choice_link,
+-					       &choice->choice_members);
++				choice_relink(choice, sym, true);
+ 
+ 				break;
+ 			}
+--- a/scripts/kconfig/confdata.c
++++ b/scripts/kconfig/confdata.c
+@@ -3,7 +3,6 @@
+  * Copyright (C) 2002 Roman Zippel <zippel@linux-m68k.org>
+  */
+ 
+-#include <sys/mman.h>
+ #include <sys/stat.h>
+ #include <sys/types.h>
+ #include <ctype.h>
+@@ -43,50 +42,42 @@
+ 	return S_ISDIR(st.st_mode);
+ }
+ 
+-/* return true if the given two files are the same, false otherwise */
+-static bool is_same(const char *file1, const char *file2)
+-{
+-	int fd1, fd2;
+-	struct stat st1, st2;
+-	void *map1, *map2;
+-	bool ret = false;
+-
+-	fd1 = open(file1, O_RDONLY);
+-	if (fd1 < 0)
+-		return ret;
+-
+-	fd2 = open(file2, O_RDONLY);
+-	if (fd2 < 0)
+-		goto close1;
+-
+-	ret = fstat(fd1, &st1);
+-	if (ret)
+-		goto close2;
+-	ret = fstat(fd2, &st2);
+-	if (ret)
+-		goto close2;
+-
+-	if (st1.st_size != st2.st_size)
+-		goto close2;
+-
+-	map1 = mmap(NULL, st1.st_size, PROT_READ, MAP_PRIVATE, fd1, 0);
+-	if (map1 == MAP_FAILED)
+-		goto close2;
+-
+-	map2 = mmap(NULL, st2.st_size, PROT_READ, MAP_PRIVATE, fd2, 0);
+-	if (map2 == MAP_FAILED)
+-		goto close2;
+-
+-	if (memcmp(map1, map2, st1.st_size))
+-		goto close2;
+-
+-	ret = true;
+-close2:
+-	close(fd2);
+-close1:
+-	close(fd1);
+-
+-	return ret;
++/* Return 1 for equal files, 0 for different or absent old file, -1 on error. */
++static int compare_files(const char *file1, const char *file2)
++{
++	FILE *first = fopen(file1, "rb");
++	if (!first)
++		return errno == ENOENT ? 0 : -1;
++	FILE *second = fopen(file2, "rb");
++	if (!second) {
++		if (fclose(first))
++			perror(file1);
++		return -1;
++	}
++
++	unsigned char left[4096], right[4096];
++	int result;
++	for (;;) {
++		size_t nleft = fread(left, 1, sizeof(left), first);
++		size_t nright = fread(right, 1, sizeof(right), second);
++		if (ferror(first) || ferror(second)) {
++			result = -1;
++			break;
++		}
++		if (nleft != nright || memcmp(left, right, nleft)) {
++			result = 0;
++			break;
++		}
++		if (nleft < sizeof(left)) {
++			result = feof(first) && feof(second) ? 1 : -1;
++			break;
++		}
++	}
++	if (fclose(second))
++		result = -1;
++	if (fclose(first))
++		result = -1;
++	return result;
+ }
+ 
+ /*
+@@ -398,15 +389,17 @@
+ 	char   *line = NULL;
+ 	size_t  line_asize = 0;
+ 	char *p, *val;
++	char *fallback_name = NULL;
+ 	struct symbol *sym;
+ 	int def_flags;
+-	const char *warn_unknown, *sym_name;
++	const char *warn_unknown;
++	char *sym_name;
+ 
+ 	warn_unknown = getenv("KCONFIG_WARN_UNKNOWN_SYMBOLS");
+ 	if (name) {
+ 		in = zconf_fopen(name);
+ 	} else {
+-		char *env;
++		const char *env;
+ 
+ 		name = conf_get_configname();
+ 		in = zconf_fopen(name);
+@@ -418,36 +411,24 @@
+ 		if (!env)
+ 			return 1;
+ 
+-		while (1) {
+-			bool is_last;
+-
+-			while (isspace(*env))
+-				env++;
+-
++		while (*env) {
++			while (isspace((unsigned char)*env))
++				++env;
+ 			if (!*env)
+ 				break;
+-
+-			p = env;
+-			while (*p && !isspace(*p))
+-				p++;
+-
+-			is_last = (*p == '\0');
+-
+-			*p = '\0';
+-
+-			name = env;
+-
+-			in = zconf_fopen(name);
++			const char *end = env;
++			while (*end && !isspace((unsigned char)*end))
++				++end;
++			fallback_name = xstrndup(env, (size_t)(end - env));
++			in = zconf_fopen(fallback_name);
+ 			if (in) {
+-				conf_message("using defaults found in %s",
+-					     name);
++				name = fallback_name;
++				conf_message("using defaults found in %s", name);
+ 				goto load;
+ 			}
+-
+-			if (is_last)
+-				break;
+-
+-			env = p + 1;
++			free(fallback_name);
++			fallback_name = NULL;
++			env = end;
+ 		}
+ 	}
+ 	if (!in)
+@@ -491,7 +472,7 @@
+ 			if (line[1] != ' ')
+ 				continue;
+ 			p = line + 2;
+-			if (memcmp(p, CONFIG_, strlen(CONFIG_)))
++			if (strncmp(p, CONFIG_, strlen(CONFIG_)))
+ 				continue;
+ 			sym_name = p + strlen(CONFIG_);
+ 			p = strchr(sym_name, ' ');
+@@ -503,7 +484,7 @@
+ 
+ 			val = "n";
+ 		} else {
+-			if (memcmp(line, CONFIG_, strlen(CONFIG_))) {
++			if (strncmp(line, CONFIG_, strlen(CONFIG_))) {
+ 				conf_warning("unexpected data: %s", line);
+ 				continue;
+ 			}
+@@ -553,10 +534,20 @@
+ 		 */
+ 		choice = sym_get_choice_menu(sym);
+ 		if (choice)
+-			list_move(&sym->choice_link, &choice->choice_members);
+-	}
++			choice_relink(choice, sym, false);
++	}
++	bool read_error = ferror(in) || !feof(in);
++	if (fclose(in))
++		read_error = true;
+ 	free(line);
+-	fclose(in);
++	if (read_error) {
++		fprintf(stderr, "error: incomplete configuration read: %s\n", name);
++		free(fallback_name);
++		conf_filename = NULL;
++		exit(EXIT_FAILURE);
++	}
++	free(fallback_name);
++	conf_filename = NULL;
+ 
+ 	return 0;
+ }
+@@ -880,7 +871,9 @@
+ 		}
+ 		print_symbol_for_dotconfig(out, sym);
+ 	}
+-	fclose(out);
++	int write_error = ferror(out);
++	if (fclose(out))
++		write_error = 1;
+ 
+ 	conf_clear_written_flags();
+ 
+@@ -888,7 +881,7 @@
+ 		conf_changed_input_warning(str_get(&gs));
+ 
+ 	str_free(&gs);
+-	return 0;
++	return write_error ? 1 : 0;
+ }
+ 
+ int conf_write(const char *name)
+@@ -925,8 +918,10 @@
+ 		*tmpname = 0;
+ 		out = fopen(name, "w");
+ 	} else {
+-		snprintf(tmpname, sizeof(tmpname), "%s.%d.tmp",
+-			 name, (int)getpid());
++		int length = snprintf(tmpname, sizeof(tmpname), "%s.%d.tmp",
++				      name, (int)getpid());
++		if (length < 0 || (size_t)length >= sizeof(tmpname))
++			return 1;
+ 		out = fopen(tmpname, "w");
+ 	}
+ 	if (!out)
+@@ -987,7 +982,9 @@
+ 				goto end_check;
+ 		}
+ 	}
+-	fclose(out);
++	int write_error = ferror(out);
++	if (fclose(out))
++		write_error = 1;
+ 
+ 	conf_clear_written_flags();
+ 
+@@ -995,19 +992,37 @@
+ 		conf_changed_input_warning(str_get(&gs));
+ 
+ 	str_free(&gs);
++	if (write_error)
++		return 1;
+ 
+ 	if (*tmpname) {
+-		if (is_same(name, tmpname)) {
++		int comparison = compare_files(name, tmpname);
++		if (comparison < 0) {
++			fprintf(stderr, "error: configuration comparison failed; retained %s\n", tmpname);
++			return 1;
++		}
++		if (comparison == 1) {
++			if (unlink(tmpname)) {
++				perror(tmpname);
++				return 1;
++			}
+ 			conf_message("No change to %s", name);
+-			unlink(tmpname);
+ 			conf_set_changed(false);
+ 			return 0;
+ 		}
+ 
+-		snprintf(oldname, sizeof(oldname), "%s.old", name);
+-		rename(name, oldname);
+-		if (rename(tmpname, name))
++		int length = snprintf(oldname, sizeof(oldname), "%s.old", name);
++		if (length < 0 || (size_t)length >= sizeof(oldname))
+ 			return 1;
++		if (rename(name, oldname) && errno != ENOENT) {
++			perror(name);
++			return 1;
++		}
++		if (rename(tmpname, name)) {
++			perror(name);
++			fprintf(stderr, "error: configuration publication incomplete; inspect %s and %s\n", oldname, tmpname);
++			return 1;
++		}
+ 	}
+ 
+ 	conf_message("configuration written to %s", name);
+@@ -1025,14 +1040,14 @@
+ 	int ret;
+ 
+ 	ret = snprintf(name, sizeof(name), "%s.cmd", autoconf_name);
+-	if (ret >= sizeof(name)) /* check truncation */
++	if (ret < 0 || (size_t)ret >= sizeof(name)) /* check formatting and truncation */
+ 		return -1;
+ 
+ 	if (make_parent_dir(name))
+ 		return -1;
+ 
+ 	ret = snprintf(tmp, sizeof(tmp), "%s.cmd.tmp", autoconf_name);
+-	if (ret >= sizeof(tmp)) /* check truncation */
++	if (ret < 0 || (size_t)ret >= sizeof(tmp)) /* check formatting and truncation */
+ 		return -1;
+ 
+ 	out = fopen(tmp, "w");
+@@ -1045,9 +1060,9 @@
+ 
+ 	fputs(str_get(&autoconf_cmd), out);
+ 
+-	fflush(out);
+ 	ret = ferror(out); /* error check for all fprintf() calls */
+-	fclose(out);
++	if (fclose(out))
++		ret = 1;
+ 	if (ret)
+ 		return -1;
+ 
+@@ -1147,7 +1162,7 @@
+ 		return -1;
+ 
+ 	ret = snprintf(tmp, sizeof(tmp), "%s.tmp", filename);
+-	if (ret >= sizeof(tmp)) /* check truncation */
++	if (ret < 0 || (size_t)ret >= sizeof(tmp)) /* check formatting and truncation */
+ 		return -1;
+ 
+ 	file = fopen(tmp, "w");
+@@ -1162,10 +1177,10 @@
+ 		if ((sym->flags & SYMBOL_WRITE) && sym->name)
+ 			print_symbol(file, sym);
+ 
+-	fflush(file);
+ 	/* check possible errors in conf_write_heading() and print_symbol() */
+ 	ret = ferror(file);
+-	fclose(file);
++	if (fclose(file))
++		ret = 1;
+ 	if (ret)
+ 		return -1;
+ 
+--- a/scripts/kconfig/expr.c
++++ b/scripts/kconfig/expr.c
+@@ -16,7 +16,7 @@
+ 
+ #define DEBUG_EXPR	0
+ 
+-HASHTABLE_DECLARE(expr_hashtable, EXPR_HASHSIZE) = {};
++struct expr *expr_hashtable[EXPR_HASHSIZE] = {};
+ 
+ static struct expr *expr_eliminate_yn(struct expr *e);
+ 
+@@ -33,11 +33,9 @@
+ static struct expr *expr_lookup(enum expr_type type, void *l, void *r)
+ {
+ 	struct expr *e;
+-	int hash;
+-
+-	hash = hash_32((unsigned int)type ^ hash_ptr(l) ^ hash_ptr(r));
+-
+-	hash_for_each_possible(expr_hashtable, e, node, hash) {
++	size_t bucket = hash_32((unsigned int)type ^ hash_ptr(l) ^ hash_ptr(r)) % EXPR_HASHSIZE;
++
++	for (e = expr_hashtable[bucket]; e; e = e->hash_next) {
+ 		if (e->type == type && e->left._initdata == l &&
+ 		    e->right._initdata == r)
+ 			return e;
+@@ -49,7 +47,8 @@
+ 	e->right._initdata = r;
+ 	e->val_is_valid = false;
+ 
+-	hash_add(expr_hashtable, &e->node, hash);
++	e->hash_next = expr_hashtable[bucket];
++	expr_hashtable[bucket] = e;
+ 
+ 	return e;
+ }
+@@ -1017,8 +1016,9 @@
+ {
+ 	struct expr *e;
+ 
+-	hash_for_each(expr_hashtable, e, node)
+-		e->val_is_valid = false;
++	for (size_t bucket = 0; bucket < EXPR_HASHSIZE; ++bucket)
++		for (e = expr_hashtable[bucket]; e; e = e->hash_next)
++			e->val_is_valid = false;
+ }
+ 
+ static int expr_compare_type(enum expr_type t1, enum expr_type t2)
+@@ -1139,7 +1139,9 @@
+ 
+ static void expr_print_file_helper(void *data, struct symbol *sym, const char *str)
+ {
+-	xfwrite(str, strlen(str), 1, data);
++	(void)sym; /* The shared callback also supports symbol-aware rendering. */
++	if (*str)
++		xfwrite(str, strlen(str), 1, data);
+ }
+ 
+ void expr_fprint(struct expr *e, FILE *out)
+@@ -1155,20 +1157,15 @@
+ 	if (sym)
+ 		sym_str = sym_get_string_value(sym);
+ 
+-	if (gs->max_width) {
+-		unsigned extra_length = strlen(str);
++	if (gs->max_width > 0) {
++		size_t extra_length = strlen(str);
+ 		const char *last_cr = strrchr(gs->s, '\n');
+-		unsigned last_line_length;
+-
+-		if (sym_str)
+-			extra_length += 4 + strlen(sym_str);
+-
+-		if (!last_cr)
+-			last_cr = gs->s;
+-
+-		last_line_length = strlen(gs->s) - (last_cr - gs->s);
+-
+-		if ((last_line_length + extra_length) > gs->max_width)
++		size_t last_line_length = strlen(last_cr ? last_cr : gs->s);
++		size_t width = (size_t)gs->max_width;
++
++		if (last_line_length > width || extra_length > width - last_line_length ||
++		    (sym_str && (width - last_line_length - extra_length < 4 ||
++		     strlen(sym_str) > width - last_line_length - extra_length - 4)))
+ 			str_append(gs, "\\\n");
+ 	}
+ 
+--- a/scripts/kconfig/expr.h
++++ b/scripts/kconfig/expr.h
+@@ -37,7 +37,7 @@
+ /**
+  * struct expr - expression
+  *
+- * @node:  link node for the hash table
++ * @hash_next: next expression in the hash bucket
+  * @type:  expression type
+  * @val: calculated tristate value
+  * @val_is_valid: indicate whether the value is valid
+@@ -45,7 +45,7 @@
+  * @right: right node
+  */
+ struct expr {
+-	struct hlist_node node;
++	struct expr *hash_next;
+ 	enum expr_type type;
+ 	tristate val;
+ 	bool val_is_valid;
+@@ -84,11 +84,11 @@
+  *
+  * Choices are represented as a special kind of symbol with null name.
+  *
+- * @choice_link: linked to menu::choice_members
++ * @choice_owner: choice containing this symbol, or null
+  */
+ struct symbol {
+ 	/* link node for the hash table */
+-	struct hlist_node node;
++	struct symbol *hash_next;
+ 
+ 	/* The name of the symbol, e.g. "FOO" for 'config FOO' */
+ 	char *name;
+@@ -120,9 +120,10 @@
+ 	tristate visible;
+ 
+ 	/* config entries associated with this symbol */
+-	struct list_head menus;
+-
+-	struct list_head choice_link;
++	struct menu *menus, *menus_last;
++
++	struct menu *choice_owner;
++	struct symbol *choice_prev, *choice_next;
+ 
+ 	/* SYMBOL_* flags */
+ 	int flags;
+@@ -221,7 +222,8 @@
+  * location.
+  *
+  * @type: type of the menu entry
+- * @choice_members: list of choice members with priority.
++ * @choice_first: highest-priority choice member.
++ * @choice_last: lowest-priority choice member.
+  */
+ struct menu {
+ 	enum menu_type type;
+@@ -241,9 +243,9 @@
+ 	 */
+ 	struct symbol *sym;
+ 
+-	struct list_head link;	/* link to symbol::menus */
+-
+-	struct list_head choice_members;
++	struct menu *sym_next;	/* next definition of this symbol */
++
++	struct symbol *choice_first, *choice_last;
+ 
+ 	/*
+ 	 * The prompt associated with the node. This holds the prompt for a
+--- a/scripts/kconfig/internal.h
++++ b/scripts/kconfig/internal.h
+@@ -2,18 +2,22 @@
+ #ifndef INTERNAL_H
+ #define INTERNAL_H
+ 
+-#include <hashtable.h>
++#include <stddef.h>
++
++struct symbol;
++struct expr;
+ 
+ #define SYMBOL_HASHSIZE		(1U << 14)
+ 
+-extern HASHTABLE_DECLARE(sym_hashtable, SYMBOL_HASHSIZE);
++extern struct symbol *sym_hashtable[SYMBOL_HASHSIZE];
+ 
+ #define for_all_symbols(sym) \
+-	hash_for_each(sym_hashtable, sym, node)
++	for (size_t bucket = 0; bucket < SYMBOL_HASHSIZE; ++bucket) \
++		for (sym = sym_hashtable[bucket]; sym; sym = sym->hash_next)
+ 
+ #define EXPR_HASHSIZE		(1U << 14)
+ 
+-extern HASHTABLE_DECLARE(expr_hashtable, EXPR_HASHSIZE);
++extern struct expr *expr_hashtable[EXPR_HASHSIZE];
+ 
+ void expr_invalidate_all(void);
+ 
+--- a/scripts/kconfig/lkc.h
++++ b/scripts/kconfig/lkc.h
+@@ -61,6 +61,7 @@
+ 
+ struct gstr {
+ 	size_t len;
++	size_t used;
+ 	char  *s;
+ 	/*
+ 	* when max_width is not zero long lines in string s (if any) get
+@@ -92,7 +93,7 @@
+ void menu_add_expr(enum prop_type type, struct expr *expr, struct expr *dep);
+ void menu_add_symbol(enum prop_type type, struct symbol *sym, struct expr *dep);
+ void menu_finalize(void);
+-void menu_set_type(int type);
++void menu_set_type(enum symbol_type type);
+ 
+ extern struct menu rootmenu;
+ 
+@@ -128,6 +129,7 @@
+ }
+ 
+ bool sym_is_choice_value(const struct symbol *sym);
++void choice_relink(struct menu *choice, struct symbol *sym, bool tail);
+ 
+ static inline bool sym_has_value(const struct symbol *sym)
+ {
+--- a/scripts/kconfig/menu.c
++++ b/scripts/kconfig/menu.c
+@@ -80,8 +80,13 @@
+ 	*last_entry_ptr = menu;
+ 	last_entry_ptr = &menu->next;
+ 	current_entry = menu;
+-	if (sym)
+-		list_add_tail(&menu->link, &sym->menus);
++	if (sym) {
++		if (sym->menus_last)
++			sym->menus_last->sym_next = menu;
++		else
++			sym->menus = menu;
++		sym->menus_last = menu;
++	}
+ }
+ 
+ struct menu *menu_add_menu(void)
+@@ -142,7 +147,7 @@
+ 	current_entry->dep = expr_alloc_and(current_entry->dep, dep);
+ }
+ 
+-void menu_set_type(int type)
++void menu_set_type(enum symbol_type type)
+ {
+ 	struct symbol *sym = current_entry->sym;
+ 
+@@ -749,14 +754,14 @@
+ 	}
+ 
+ 	/* Print the definitions with prompts before the ones without */
+-	list_for_each_entry(menu, &sym->menus, link) {
++	for (menu = sym->menus; menu; menu = menu->sym_next) {
+ 		if (menu->prompt) {
+ 			get_def_str(r, menu);
+ 			get_prompt_str(r, menu->prompt, head);
+ 		}
+ 	}
+ 
+-	list_for_each_entry(menu, &sym->menus, link) {
++	for (menu = sym->menus; menu; menu = menu->sym_next) {
+ 		if (!menu->prompt) {
+ 			get_def_str(r, menu);
+ 			get_dep_str(r, menu->dep, "  Depends on: ");
+--- a/scripts/kconfig/parser.y
++++ b/scripts/kconfig/parser.y
+@@ -163,8 +163,11 @@
+ 			yynerrs++;
+ 		}
+ 
+-		list_add_tail(&current_entry->sym->choice_link,
+-			      &current_choice->choice_members);
++		if (current_entry->sym->choice_owner)
++			zconf_error("symbol %s is already a choice member",
++				    current_entry->sym->name);
++		else
++			choice_relink(current_choice, current_entry->sym, true);
+ 	}
+ 
+ 	printd(DEBUG_PARSE, "%s:%d:endconfig\n", cur_filename, cur_lineno);
+@@ -253,7 +256,6 @@
+ 
+ 	menu_add_entry(sym, M_CHOICE);
+ 	menu_set_type(S_BOOLEAN);
+-	INIT_LIST_HEAD(&current_entry->choice_members);
+ 
+ 	printd(DEBUG_PARSE, "%s:%d:choice\n", cur_filename, cur_lineno);
+ };
+--- a/scripts/kconfig/preprocess.c
++++ b/scripts/kconfig/preprocess.c
+@@ -3,6 +3,8 @@
+ // Copyright (C) 2018 Masahiro Yamada <yamada.masahiro@socionext.com>
+ 
+ #include <ctype.h>
++#include <sys/wait.h>
++#include <stdint.h>
+ #include <stdarg.h>
+ #include <stdbool.h>
+ #include <stdio.h>
+@@ -10,13 +12,12 @@
+ #include <string.h>
+ 
+ #include <array_size.h>
+-#include <list.h>
+ #include <xalloc.h>
+ #include "internal.h"
+ #include "lkc.h"
+ #include "preprocess.h"
+ 
+-static char *expand_string_with_args(const char *in, int argc, char *argv[]);
++static char *expand_string_with_args(const char *in, size_t argc, char *argv[]);
+ static char *expand_string(const char *in);
+ 
+ [[noreturn]] static void pperror(const char *format, ...)
+@@ -35,12 +36,12 @@
+ /*
+  * Environment variables
+  */
+-static LIST_HEAD(env_list);
++static struct env *env_first, **env_tail = &env_first;
+ 
+ struct env {
+ 	char *name;
+ 	char *value;
+-	struct list_head node;
++	struct env *next;
+ };
+ 
+ static void env_add(const char *name, const char *value)
+@@ -51,12 +52,13 @@
+ 	e->name = xstrdup(name);
+ 	e->value = xstrdup(value);
+ 
+-	list_add_tail(&e->node, &env_list);
++	e->next = NULL;
++	*env_tail = e;
++	env_tail = &e->next;
+ }
+ 
+ static void env_del(struct env *e)
+ {
+-	list_del(&e->node);
+ 	free(e->name);
+ 	free(e->value);
+ 	free(e);
+@@ -71,7 +73,7 @@
+ 	if (!*name)
+ 		return NULL;
+ 
+-	list_for_each_entry(e, &env_list, node) {
++	for (e = env_first; e; e = e->next) {
+ 		if (!strcmp(name, e->name))
+ 			return xstrdup(e->value);
+ 	}
+@@ -91,9 +93,12 @@
+ 
+ void env_write_dep(struct gstr *s)
+ {
+-	struct env *e, *tmp;
+-
+-	list_for_each_entry_safe(e, tmp, &env_list, node) {
++	struct env *e;
++
++	while ((e = env_first)) {
++		env_first = e->next;
++		if (!env_first)
++			env_tail = &env_first;
+ 		str_printf(s,
+ 			   "\n"
+ 			   "ifneq \"$(%s)\" \"%s\"\n"
+@@ -109,32 +114,31 @@
+  */
+ struct function {
+ 	const char *name;
+-	unsigned int min_args;
+-	unsigned int max_args;
+-	char *(*func)(int argc, char *argv[]);
++	size_t min_args;
++	size_t max_args;
+ };
+ 
+-static char *do_error_if(int argc, char *argv[])
+-{
+-	if (!strcmp(argv[0], "y"))
+-		pperror("%s", argv[1]);
++static char *do_error_if(const char *condition, const char *message)
++{
++	if (!strcmp(condition, "y"))
++		pperror("%s", message);
+ 
+ 	return xstrdup("");
+ }
+ 
+-static char *do_filename(int argc, char *argv[])
++static char *do_filename(void)
+ {
+ 	return xstrdup(cur_filename);
+ }
+ 
+-static char *do_info(int argc, char *argv[])
+-{
+-	printf("%s\n", argv[0]);
++static char *do_info(const char *message)
++{
++	printf("%s\n", message);
+ 
+ 	return xstrdup("");
+ }
+ 
+-static char *do_lineno(int argc, char *argv[])
++static char *do_lineno(void)
+ {
+ 	char buf[16];
+ 
+@@ -143,72 +147,74 @@
+ 	return xstrdup(buf);
+ }
+ 
+-static char *do_shell(int argc, char *argv[])
+-{
+-	FILE *p;
+-	char buf[4096];
+-	char *cmd;
+-	size_t nread;
+-	int i;
+-
+-	cmd = argv[0];
+-
+-	p = popen(cmd, "r");
++static char *do_shell(const char *cmd)
++{
++	FILE *p = popen(cmd, "r");
+ 	if (!p) {
+ 		perror(cmd);
+-		exit(1);
+-	}
+-
+-	nread = fread(buf, 1, sizeof(buf), p);
+-	if (nread == sizeof(buf))
+-		nread--;
+-
+-	/* remove trailing new lines */
+-	while (nread > 0 && buf[nread - 1] == '\n')
+-		nread--;
+-
+-	buf[nread] = 0;
+-
+-	/* replace a new line with a space */
+-	for (i = 0; i < nread; i++) {
+-		if (buf[i] == '\n')
+-			buf[i] = ' ';
+-	}
+-
+-	if (pclose(p) == -1) {
+-		perror(cmd);
+-		exit(1);
+-	}
+-
+-	return xstrdup(buf);
+-}
+-
+-static char *do_warning_if(int argc, char *argv[])
+-{
+-	if (!strcmp(argv[0], "y"))
+-		fprintf(stderr, "%s:%d: %s\n", cur_filename, yylineno, argv[1]);
++		exit(EXIT_FAILURE);
++	}
++
++	struct gstr output = str_new();
++	char buf[4096];
++	size_t nread;
++	bool invalid = false;
++	while ((nread = fread(buf, 1, sizeof(buf) - 1, p)) != 0) {
++		if (memchr(buf, '\0', nread)) {
++			invalid = true;
++			break;
++		}
++		buf[nread] = '\0';
++		str_append(&output, buf);
++	}
++	bool read_error = ferror(p) != 0;
++	int status = pclose(p);
++	if (invalid || read_error || status == -1 || !WIFEXITED(status)) {
++		str_free(&output);
++		pperror("invalid or incomplete shell output: %s", cmd);
++	}
++
++	/* Normal nonzero exits are permitted for Kconfig compiler probes. */
++	while (output.used && output.s[output.used - 1] == '\n')
++		--output.used;
++	output.s[output.used] = '\0';
++	for (size_t i = 0; i < output.used; ++i)
++		if (output.s[i] == '\n')
++			output.s[i] = ' ';
++
++	/* Transfer ownership of the buffer to the caller. */
++	return output.s;
++}
++
++static char *do_warning_if(const char *condition, const char *message)
++{
++	if (!strcmp(condition, "y"))
++		fprintf(stderr, "%s:%d: %s\n", cur_filename, yylineno, message);
+ 
+ 	return xstrdup("");
+ }
+ 
++enum builtin_function {
++	BUILTIN_ERROR_IF, BUILTIN_FILENAME, BUILTIN_INFO,
++	BUILTIN_LINENO, BUILTIN_SHELL, BUILTIN_WARNING_IF
++};
++
+ static const struct function function_table[] = {
+-	/* Name		MIN	MAX	Function */
+-	{ "error-if",	2,	2,	do_error_if },
+-	{ "filename",	0,	0,	do_filename },
+-	{ "info",	1,	1,	do_info },
+-	{ "lineno",	0,	0,	do_lineno },
+-	{ "shell",	1,	1,	do_shell },
+-	{ "warning-if",	2,	2,	do_warning_if },
++	[BUILTIN_ERROR_IF] = { "error-if", 2, 2 },
++	[BUILTIN_FILENAME] = { "filename", 0, 0 },
++	[BUILTIN_INFO] = { "info", 1, 1 },
++	[BUILTIN_LINENO] = { "lineno", 0, 0 },
++	[BUILTIN_SHELL] = { "shell", 1, 1 },
++	[BUILTIN_WARNING_IF] = { "warning-if", 2, 2 },
+ };
+ 
+ #define FUNCTION_MAX_ARGS		16
+ 
+-static char *function_expand(const char *name, int argc, char *argv[])
++static char *function_expand(const char *name, size_t argc, char *argv[])
+ {
+ 	const struct function *f;
+-	int i;
+-
+-	for (i = 0; i < ARRAY_SIZE(function_table); i++) {
++
++	for (size_t i = 0; i < ARRAY_SIZE(function_table); ++i) {
+ 		f = &function_table[i];
+ 		if (strcmp(f->name, name))
+ 			continue;
+@@ -221,7 +227,15 @@
+ 			pperror("too many function arguments passed to '%s'",
+ 				name);
+ 
+-		return f->func(argc, argv);
++		switch (i) {
++		case BUILTIN_ERROR_IF: return do_error_if(argv[0], argv[1]);
++		case BUILTIN_FILENAME: return do_filename();
++		case BUILTIN_INFO: return do_info(argv[0]);
++		case BUILTIN_LINENO: return do_lineno();
++		case BUILTIN_SHELL: return do_shell(argv[0]);
++		case BUILTIN_WARNING_IF: return do_warning_if(argv[0], argv[1]);
++		default: pperror("unknown built-in function index");
++		}
+ 	}
+ 
+ 	return NULL;
+@@ -230,21 +244,21 @@
+ /*
+  * Variables (and user-defined functions)
+  */
+-static LIST_HEAD(variable_list);
++static struct variable *variable_first, **variable_tail = &variable_first;
+ 
+ struct variable {
+ 	char *name;
+ 	char *value;
+ 	enum variable_flavor flavor;
+ 	int exp_count;
+-	struct list_head node;
++	struct variable *next;
+ };
+ 
+ static struct variable *variable_lookup(const char *name)
+ {
+ 	struct variable *v;
+ 
+-	list_for_each_entry(v, &variable_list, node) {
++	for (v = variable_first; v; v = v->next) {
+ 		if (!strcmp(name, v->name))
+ 			return v;
+ 	}
+@@ -252,7 +266,7 @@
+ 	return NULL;
+ }
+ 
+-static char *variable_expand(const char *name, int argc, char *argv[])
++static char *variable_expand(const char *name, size_t argc, char *argv[])
+ {
+ 	struct variable *v;
+ 	char *res;
+@@ -283,51 +297,44 @@
+ void variable_add(const char *name, const char *value,
+ 		  enum variable_flavor flavor)
+ {
+-	struct variable *v;
+-	char *new_value;
+-	bool append = false;
+-
+-	v = variable_lookup(name);
+-	if (v) {
+-		/* For defined variables, += inherits the existing flavor */
+-		if (flavor == VAR_APPEND) {
+-			flavor = v->flavor;
+-			append = true;
+-		} else {
+-			free(v->value);
+-		}
+-	} else {
+-		/* For undefined variables, += assumes the recursive flavor */
+-		if (flavor == VAR_APPEND)
+-			flavor = VAR_RECURSIVE;
+-
++	struct variable *v = variable_lookup(name);
++	bool append = v && flavor == VAR_APPEND;
++
++	if (flavor == VAR_APPEND)
++		flavor = v ? v->flavor : VAR_RECURSIVE;
++
++	/* Expand against the previous value before releasing or publishing it. */
++	char *new_value = flavor == VAR_SIMPLE ? expand_string(value) : xstrdup(value);
++
++	if (!v) {
+ 		v = xmalloc(sizeof(*v));
+ 		v->name = xstrdup(name);
+ 		v->exp_count = 0;
+-		list_add_tail(&v->node, &variable_list);
+-	}
+-
+-	v->flavor = flavor;
+-
+-	if (flavor == VAR_SIMPLE)
+-		new_value = expand_string(value);
+-	else
+-		new_value = xstrdup(value);
++		v->value = new_value;
++		v->flavor = flavor;
++		v->next = NULL;
++		*variable_tail = v;
++		variable_tail = &v->next;
++		return;
++	}
+ 
+ 	if (append) {
+-		v->value = xrealloc(v->value,
+-				    strlen(v->value) + strlen(new_value) + 2);
+-		strcat(v->value, " ");
+-		strcat(v->value, new_value);
++		size_t old_len = strlen(v->value), new_len = strlen(new_value);
++		if (old_len > SIZE_MAX - 2 || new_len > SIZE_MAX - old_len - 2)
++			pperror("variable size overflow: %s", name);
++		v->value = xrealloc(v->value, old_len + new_len + 2);
++		v->value[old_len] = ' ';
++		memcpy(v->value + old_len + 1, new_value, new_len + 1);
+ 		free(new_value);
+ 	} else {
++		free(v->value);
+ 		v->value = new_value;
+ 	}
++	v->flavor = flavor;
+ }
+ 
+ static void variable_del(struct variable *v)
+ {
+-	list_del(&v->node);
+ 	free(v->name);
+ 	free(v->value);
+ 	free(v);
+@@ -335,10 +342,14 @@
+ 
+ void variable_all_del(void)
+ {
+-	struct variable *v, *tmp;
+-
+-	list_for_each_entry_safe(v, tmp, &variable_list, node)
++	struct variable *v;
++
++	while ((v = variable_first)) {
++		variable_first = v->next;
++		if (!variable_first)
++			variable_tail = &variable_first;
+ 		variable_del(v);
++	}
+ }
+ 
+ /*
+@@ -347,13 +358,13 @@
+  *
+  * Returned string must be freed when done
+  */
+-static char *eval_clause(const char *str, size_t len, int argc, char *argv[])
++static char *eval_clause(const char *str, size_t len, size_t argc, char *argv[])
+ {
+ 	char *tmp, *name, *res, *endptr, *prev, *p;
+-	int new_argc = 0;
++	size_t new_argc = 0;
+ 	char *new_argv[FUNCTION_MAX_ARGS];
+ 	int nest = 0;
+-	int i;
++	size_t i;
+ 	unsigned long n;
+ 
+ 	tmp = xstrndup(str, len);
+@@ -457,7 +468,7 @@
+  * after the corresponding closing parenthesis, in this case, *str will be
+  *     $(BAR)
+  */
+-static char *expand_dollar_with_args(const char **str, int argc, char *argv[])
++static char *expand_dollar_with_args(const char **str, size_t argc, char *argv[])
+ {
+ 	const char *p = *str;
+ 	const char *q;
+@@ -500,7 +511,7 @@
+ }
+ 
+ static char *__expand_string(const char **str, bool (*is_end)(char c),
+-			     int argc, char *argv[])
++			     size_t argc, char *argv[])
+ {
+ 	const char *in, *p;
+ 	char *expansion, *out;
+@@ -553,7 +564,7 @@
+  * expand to an empty string.
+  * The returned string must be freed when done.
+  */
+-static char *expand_string_with_args(const char *in, int argc, char *argv[])
++static char *expand_string_with_args(const char *in, size_t argc, char *argv[])
+ {
+ 	return __expand_string(&in, is_end_of_str, argc, argv);
+ }
+@@ -565,7 +576,7 @@
+ 
+ static bool is_end_of_token(char c)
+ {
+-	return !(isalnum(c) || c == '_' || c == '-');
++	return !(isalnum((unsigned char)c) || c == '_' || c == '-');
+ }
+ 
+ /*
+--- a/scripts/kconfig/symbol.c
++++ b/scripts/kconfig/symbol.c
+@@ -4,6 +4,7 @@
+  */
+ 
+ #include <sys/types.h>
++#include <stdint.h>
+ #include <ctype.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -18,7 +19,6 @@
+ 	.name = "y",
+ 	.type = S_TRISTATE,
+ 	.curr = { "y", yes },
+-	.menus = LIST_HEAD_INIT(symbol_yes.menus),
+ 	.flags = SYMBOL_CONST|SYMBOL_VALID,
+ };
+ 
+@@ -26,7 +26,6 @@
+ 	.name = "m",
+ 	.type = S_TRISTATE,
+ 	.curr = { "m", mod },
+-	.menus = LIST_HEAD_INIT(symbol_mod.menus),
+ 	.flags = SYMBOL_CONST|SYMBOL_VALID,
+ };
+ 
+@@ -34,7 +33,6 @@
+ 	.name = "n",
+ 	.type = S_TRISTATE,
+ 	.curr = { "n", no },
+-	.menus = LIST_HEAD_INIT(symbol_no.menus),
+ 	.flags = SYMBOL_CONST|SYMBOL_VALID,
+ };
+ 
+@@ -81,7 +79,7 @@
+ {
+ 	struct menu *m;
+ 
+-	list_for_each_entry(m, &sym->menus, link)
++	for (m = sym->menus; m; m = m->sym_next)
+ 		if (m->prompt)
+ 			return m;
+ 
+@@ -208,7 +206,7 @@
+ {
+ 	struct menu *menu;
+ 
+-	list_for_each_entry(menu, &sym->menus, link)
++	for (menu = sym->menus; menu; menu = menu->sym_next)
+ 		menu->flags |= MENU_CHANGED;
+ 
+ 	menu = sym_get_choice_menu(sym);
+@@ -323,7 +321,7 @@
+ 	struct menu *menu;
+ 
+ 	/* Traverse the list of choice members in the priority order. */
+-	list_for_each_entry(sym, &choice->choice_members, choice_link) {
++	for (sym = choice->choice_first; sym; sym = sym->choice_next) {
+ 		sym_calc_visibility(sym);
+ 		if (sym->visible == no)
+ 			continue;
+@@ -363,8 +361,7 @@
+ 	 * pick up the least prioritized 'n'.
+ 	 */
+ 	if (!res) {
+-		list_for_each_entry_reverse(sym, &choice->choice_members,
+-					    choice_link) {
++		for (sym = choice->choice_last; sym; sym = sym->choice_prev) {
+ 			if (sym->visible == no)
+ 				continue;
+ 
+@@ -646,7 +643,7 @@
+ 		 * choice block ends up with selecting 'n' symbol.
+ 		 * (see sym_calc_choice())
+ 		 */
+-		list_move(&menu->sym->choice_link, &choice->choice_members);
++		choice_relink(choice, menu->sym, false);
+ 	}
+ 
+ 	if (changed)
+@@ -877,6 +874,7 @@
+ 		case mod: return "m";
+ 		case yes: return "y";
+ 		}
++		[[fallthrough]];
+ 	case S_INT:
+ 		if (!str[0])
+ 			str = "0";
+@@ -924,18 +922,60 @@
+ 	return !sym_is_choice(sym) && sym->visible > sym->rev_dep.tri;
+ }
+ 
++/* Insert a new choice member or move an existing one within its choice. */
++void choice_relink(struct menu *choice, struct symbol *sym, bool tail)
++{
++	if (sym->choice_owner) {
++		if (sym->choice_owner != choice) {
++			fprintf(stderr, "error: symbol %s has conflicting choice membership\n", sym->name);
++			exit(EXIT_FAILURE);
++		}
++		if ((tail && choice->choice_last == sym) ||
++		    (!tail && choice->choice_first == sym))
++			return;
++		if (sym->choice_prev)
++			sym->choice_prev->choice_next = sym->choice_next;
++		else
++			choice->choice_first = sym->choice_next;
++		if (sym->choice_next)
++			sym->choice_next->choice_prev = sym->choice_prev;
++		else
++			choice->choice_last = sym->choice_prev;
++	} else {
++		sym->choice_owner = choice;
++	}
++
++	if (tail) {
++		sym->choice_prev = choice->choice_last;
++		sym->choice_next = NULL;
++		if (choice->choice_last)
++			choice->choice_last->choice_next = sym;
++		else
++			choice->choice_first = sym;
++		choice->choice_last = sym;
++	} else {
++		sym->choice_prev = NULL;
++		sym->choice_next = choice->choice_first;
++		if (choice->choice_first)
++			choice->choice_first->choice_prev = sym;
++		else
++			choice->choice_last = sym;
++		choice->choice_first = sym;
++	}
++}
++
+ bool sym_is_choice_value(const struct symbol *sym)
+ {
+-	return !list_empty(&sym->choice_link);
+-}
+-
+-HASHTABLE_DECLARE(sym_hashtable, SYMBOL_HASHSIZE) = {};
++	return sym->choice_owner != NULL;
++}
++
++struct symbol *sym_hashtable[SYMBOL_HASHSIZE] = {};
+ 
+ struct symbol *sym_lookup(const char *name, int flags)
+ {
+ 	struct symbol *symbol;
+ 	char *new_name;
+-	int hash;
++	size_t bucket;
+ 
+ 	if (name) {
+ 		if (name[0] && !name[1]) {
+@@ -945,9 +985,9 @@
+ 			case 'n': return &symbol_no;
+ 			}
+ 		}
+-		hash = hash_str(name);
+-
+-		hash_for_each_possible(sym_hashtable, symbol, node, hash) {
++		bucket = hash_str(name) % SYMBOL_HASHSIZE;
++
++		for (symbol = sym_hashtable[bucket]; symbol; symbol = symbol->hash_next) {
+ 			if (symbol->name &&
+ 			    !strcmp(symbol->name, name) &&
+ 			    (flags ? symbol->flags & flags
+@@ -957,7 +997,7 @@
+ 		new_name = xstrdup(name);
+ 	} else {
+ 		new_name = NULL;
+-		hash = 0;
++		bucket = 0;
+ 	}
+ 
+ 	symbol = xmalloc(sizeof(*symbol));
+@@ -965,10 +1005,8 @@
+ 	symbol->name = new_name;
+ 	symbol->type = S_UNKNOWN;
+ 	symbol->flags = flags;
+-	INIT_LIST_HEAD(&symbol->menus);
+-	INIT_LIST_HEAD(&symbol->choice_link);
+-
+-	hash_add(sym_hashtable, &symbol->node, hash);
++	symbol->hash_next = sym_hashtable[bucket];
++	sym_hashtable[bucket] = symbol;
+ 
+ 	return symbol;
+ }
+@@ -976,7 +1014,7 @@
+ struct symbol *sym_find(const char *name)
+ {
+ 	struct symbol *symbol = NULL;
+-	int hash = 0;
++	size_t bucket;
+ 
+ 	if (!name)
+ 		return NULL;
+@@ -988,9 +1026,9 @@
+ 		case 'n': return &symbol_no;
+ 		}
+ 	}
+-	hash = hash_str(name);
+-
+-	hash_for_each_possible(sym_hashtable, symbol, node, hash) {
++	bucket = hash_str(name) % SYMBOL_HASHSIZE;
++
++	for (symbol = sym_hashtable[bucket]; symbol; symbol = symbol->hash_next) {
+ 		if (symbol->name &&
+ 		    !strcmp(symbol->name, name) &&
+ 		    !(symbol->flags & SYMBOL_CONST))
+@@ -1013,7 +1051,7 @@
+ {
+ 	const struct sym_match *s1 = sym1;
+ 	const struct sym_match *s2 = sym2;
+-	int exact1, exact2;
++	bool exact1, exact2;
+ 
+ 	/* Exact match:
+ 	 * - if matched length on symbol s1 is the length of that symbol,
+@@ -1024,8 +1062,10 @@
+ 	 * exactly; if this is the case, we can't decide which comes first,
+ 	 * and we fallback to sorting alphabetically.
+ 	 */
+-	exact1 = (s1->eo - s1->so) == strlen(s1->sym->name);
+-	exact2 = (s2->eo - s2->so) == strlen(s2->sym->name);
++	exact1 = s1->so == 0 && s1->eo >= 0 &&
++		 (uintmax_t)s1->eo == strlen(s1->sym->name);
++	exact2 = s2->so == 0 && s2->eo >= 0 &&
++		 (uintmax_t)s2->eo == strlen(s2->sym->name);
+ 	if (exact1 && !exact2)
+ 		return -1;
+ 	if (!exact1 && exact2)
+@@ -1154,7 +1194,7 @@
+ 			fprintf(stderr, "error: recursive dependency detected!\n");
+ 
+ 		if (sym_is_choice(next_sym)) {
+-			choice = list_first_entry(&next_sym->menus, struct menu, link);
++			choice = next_sym->menus;
+ 
+ 			fprintf(stderr, "\tsymbol %s is part of choice block at %s:%d\n",
+ 				sym->name ? sym->name : "<choice>",
+@@ -1281,7 +1321,7 @@
+ 
+ 	dep_stack_insert(&stack, choice);
+ 
+-	choice_menu = list_first_entry(&choice->menus, struct menu, link);
++	choice_menu = choice->menus;
+ 
+ 	menu_for_each_sub_entry(menu, choice_menu) {
+ 		if (menu->sym)
+--- a/scripts/kconfig/util.c
++++ b/scripts/kconfig/util.c
+@@ -5,19 +5,20 @@
+  */
+ 
+ #include <stdarg.h>
++#include <stdint.h>
+ #include <stdlib.h>
+ #include <string.h>
+ 
+ #include <hash.h>
+-#include <hashtable.h>
++#include <array_size.h>
+ #include <xalloc.h>
+ #include "lkc.h"
+ 
+ /* hash table of all parsed Kconfig files */
+-static HASHTABLE_DECLARE(file_hashtable, 1U << 11) = {};
++static struct file *file_hashtable[1U << 11] = {};
+ 
+ struct file {
+-	struct hlist_node node;
++	struct file *hash_next;
+ 	struct {
+ 		const char *name;
+ 		int lineno;
+@@ -43,12 +44,12 @@
+ 	const char *parent = NULL;
+ 	struct file *file;
+ 	size_t len;
+-	int hash = hash_str(name);
++	size_t bucket = hash_str(name) % ARRAY_SIZE(file_hashtable);
+ 
+ 	if (parent_name)
+ 		parent = file_lookup(parent_name, NULL, 0);
+ 
+-	hash_for_each_possible(file_hashtable, file, node, hash)
++	for (file = file_hashtable[bucket]; file; file = file->hash_next)
+ 		if (!strcmp(name, file->name)) {
+ 			if (!parent_name)
+ 				return file->name;
+@@ -56,6 +57,10 @@
+ 		}
+ 
+ 	len = strlen(name);
++	if (len > SIZE_MAX - sizeof(*file) - 1) {
++		fprintf(stderr, "error: Kconfig filename length overflow\n");
++		exit(EXIT_FAILURE);
++	}
+ 	file = xmalloc(sizeof(*file) + len + 1);
+ 	memset(file, 0, sizeof(*file));
+ 	memcpy(file->name, name, len);
+@@ -63,7 +68,8 @@
+ 	file->parent.name = parent;
+ 	file->parent.lineno = parent_lineno;
+ 
+-	hash_add(file_hashtable, &file->node, hash);
++	file->hash_next = file_hashtable[bucket];
++	file_hashtable[bucket] = file;
+ 
+ 	str_printf(&autoconf_cmd, "\t%s \\\n", name);
+ 
+@@ -76,6 +82,7 @@
+ 	struct gstr gs;
+ 	gs.s = xmalloc(sizeof(char) * 64);
+ 	gs.len = 64;
++	gs.used = 0;
+ 	gs.max_width = 0;
+ 	strcpy(gs.s, "\0");
+ 	return gs;
+@@ -87,31 +94,58 @@
+ 	free(gs->s);
+ 	gs->s = NULL;
+ 	gs->len = 0;
++	gs->used = 0;
+ }
+ 
+-/* Append to growable string */
+-void str_append(struct gstr *gs, const char *s)
++/* Reserve exactly enough space for the known additional text. */
++static void str_reserve(struct gstr *gs, size_t extra)
+ {
+-	size_t l;
+-	if (s) {
+-		l = strlen(gs->s) + strlen(s) + 1;
+-		if (l > gs->len) {
+-			gs->s = xrealloc(gs->s, l);
+-			gs->len = l;
+-		}
+-		strcat(gs->s, s);
++	if (extra > SIZE_MAX - gs->used - 1) {
++		fprintf(stderr, "error: growable string size overflow\n");
++		exit(EXIT_FAILURE);
++	}
++	size_t required = gs->used + extra + 1;
++	if (required > gs->len) {
++		gs->s = xrealloc(gs->s, required);
++		gs->len = required;
+ 	}
+ }
+ 
+-/* Append printf formatted string to growable string */
++/* Append to growable string. The source must not alias the destination. */
++void str_append(struct gstr *gs, const char *s)
++{
++	if (!s)
++		return;
++	size_t length = strlen(s);
++	str_reserve(gs, length);
++	memcpy(gs->s + gs->used, s, length + 1);
++	gs->used += length;
++}
++
++/* Append formatted text without silently truncating it. */
+ void str_printf(struct gstr *gs, const char *fmt, ...)
+ {
+-	va_list ap;
+-	char s[10000]; /* big enough... */
++	va_list ap, retry;
+ 	va_start(ap, fmt);
+-	vsnprintf(s, sizeof(s), fmt, ap);
+-	str_append(gs, s);
++	va_copy(retry, ap);
++	int length = vsnprintf(gs->s + gs->used, gs->len - gs->used, fmt, ap);
+ 	va_end(ap);
++	if (length < 0) {
++		va_end(retry);
++		fprintf(stderr, "error: growable string formatting failed\n");
++		exit(EXIT_FAILURE);
++	}
++	if ((size_t)length >= gs->len - gs->used) {
++		str_reserve(gs, (size_t)length);
++		int repeated = vsnprintf(gs->s + gs->used, gs->len - gs->used, fmt, retry);
++		if (repeated != length) {
++			va_end(retry);
++			fprintf(stderr, "error: growable string formatting changed\n");
++			exit(EXIT_FAILURE);
++		}
++	}
++	va_end(retry);
++	gs->used += (size_t)length;
+ }
+ 
+ /* Retrieve value of growable string */

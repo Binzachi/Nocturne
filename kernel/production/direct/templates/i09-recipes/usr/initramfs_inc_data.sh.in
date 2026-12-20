@@ -1,0 +1,3 @@
+#!@N_HOST_BIN@/env bash
+set -euo pipefail
+cat usr/initramfs_data.cpio > usr/initramfs_inc_data

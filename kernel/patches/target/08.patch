@@ -1,0 +1,55 @@
+--- a/arch/x86/kernel/cpu/resctrl/monitor.c
++++ b/arch/x86/kernel/cpu/resctrl/monitor.c
+@@ -468,11 +468,13 @@
+ 	if (rdt_cpu_has(X86_FEATURE_ABMC) &&
+ 	    (rdt_cpu_has(X86_FEATURE_CQM_MBM_TOTAL) ||
+ 	     rdt_cpu_has(X86_FEATURE_CQM_MBM_LOCAL))) {
++		const unsigned long mbm_cntr_mask = GENMASK(15, 0);
++
+ 		r->mon.mbm_cntr_assignable = true;
+ 		r->mon.mbm_cntr_configurable = true;
+ 		cpuid_count(0x80000020, 5, &eax, &ebx, &ecx, &edx);
+ 		/* cntr_id is 12 bits and can only encode 4096 counters. */
+-		r->mon.num_mbm_cntrs = min((ebx & GENMASK(15, 0)) + 1, BIT(12));
++		r->mon.num_mbm_cntrs = min((ebx & mbm_cntr_mask) + 1, BIT(12));
+ 	}
+ 
+ 	r->mon_capable = true;
+--- a/kernel/dma/pool.c
++++ b/kernel/dma/pool.c
+@@ -77,8 +77,11 @@
+ 	end = cma_get_base(cma) + size - 1;
+ 	if (IS_ENABLED(CONFIG_ZONE_DMA) && (gfp & GFP_DMA))
+ 		return end <= zone_dma_limit;
+-	if (IS_ENABLED(CONFIG_ZONE_DMA32) && (gfp & GFP_DMA32))
+-		return end <= max(DMA_BIT_MASK(32), zone_dma_limit);
++	if (IS_ENABLED(CONFIG_ZONE_DMA32) && (gfp & GFP_DMA32)) {
++		const unsigned long long dma32_mask = DMA_BIT_MASK(32);
++
++		return end <= max(dma32_mask, zone_dma_limit);
++	}
+ 	return true;
+ }
+ 
+--- a/kernel/dma/swiotlb.c
++++ b/kernel/dma/swiotlb.c
+@@ -567,12 +567,15 @@
+ #ifdef CONFIG_SWIOTLB_DYNAMIC
+ 	if (!remap)
+ 		io_tlb_default_mem.can_grow = true;
+-	if (IS_ENABLED(CONFIG_ZONE_DMA) && (gfp_mask & __GFP_DMA))
++	if (IS_ENABLED(CONFIG_ZONE_DMA) && (gfp_mask & __GFP_DMA)) {
+ 		io_tlb_default_mem.phys_limit = zone_dma_limit;
+-	else if (IS_ENABLED(CONFIG_ZONE_DMA32) && (gfp_mask & __GFP_DMA32))
+-		io_tlb_default_mem.phys_limit = max(DMA_BIT_MASK(32), zone_dma_limit);
+-	else
++	} else if (IS_ENABLED(CONFIG_ZONE_DMA32) && (gfp_mask & __GFP_DMA32)) {
++		const unsigned long long dma32_mask = DMA_BIT_MASK(32);
++
++		io_tlb_default_mem.phys_limit = max(dma32_mask, zone_dma_limit);
++	} else {
+ 		io_tlb_default_mem.phys_limit = virt_to_phys(high_memory - 1);
++	}
+ #endif
+ 
+ 	if (!default_nareas)

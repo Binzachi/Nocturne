@@ -1,0 +1,366 @@
+--- a/scripts/kconfig/CMakeLists.txt
++++ b/scripts/kconfig/CMakeLists.txt
+@@ -79,6 +79,7 @@
+     -Wall
+     -Wextra
+     -Wpedantic
++    -Werror
+     -Wmissing-prototypes
+     -Wstrict-prototypes
+ )
+--- a/scripts/kconfig/confdata.c
++++ b/scripts/kconfig/confdata.c
+@@ -846,6 +846,29 @@
+ 	free(val_prefixed);
+ }
+ 
++/* The caller owns the retained temporary path on success. */
++static FILE *create_config_temporary(const char *name, char *tmpname, size_t capacity)
++{
++	int length = snprintf(tmpname, capacity, "%s.XXXXXX", name);
++	if (length < 0 || (size_t)length >= capacity) {
++		errno = ENAMETOOLONG;
++		return NULL;
++	}
++	int fd = mkstemp(tmpname);
++	if (fd == -1)
++		return NULL;
++	FILE *out = fdopen(fd, "w");
++	if (!out) {
++		int saved = errno;
++		if (close(fd))
++			perror(tmpname);
++		if (unlink(tmpname))
++			perror(tmpname);
++		errno = saved;
++	}
++	return out;
++}
++
+ /*
+  * Write out a minimal config.
+  * All values that has default values are skipped as this is redundant.
+@@ -858,10 +881,27 @@
+ 	FILE *out;
+ 	bool warn_changed_input = conf_warn_changed_input_enabled();
+ 	bool changed_input_found = false;
+-
+-	out = fopen(filename, "w");
+-	if (!out)
++	char tmpname[PATH_MAX + 1];
++	struct stat st;
++
++	if (!filename || !*filename) {
++		fputs("error: empty defconfig destination\n", stderr);
+ 		return 1;
++	}
++	if (!lstat(filename, &st)) {
++		if (!S_ISREG(st.st_mode)) {
++			fprintf(stderr, "error: nonregular defconfig destination: %s\n", filename);
++			return 1;
++		}
++	} else if (errno != ENOENT) {
++		perror(filename);
++		return 1;
++	}
++	out = create_config_temporary(filename, tmpname, sizeof(tmpname));
++	if (!out) {
++		perror(filename);
++		return 1;
++	}
+ 	gs = str_new();
+ 
+ 	sym_clear_all_valid();
+@@ -910,30 +950,16 @@
+ 		conf_changed_input_warning(str_get(&gs));
+ 
+ 	str_free(&gs);
+-	return write_error ? 1 : 0;
+-}
+-
+-/* The caller owns the retained temporary path on success. */
+-static FILE *create_config_temporary(const char *name, char *tmpname, size_t capacity)
+-{
+-	int length = snprintf(tmpname, capacity, "%s.XXXXXX", name);
+-	if (length < 0 || (size_t)length >= capacity) {
+-		errno = ENAMETOOLONG;
+-		return NULL;
+-	}
+-	int fd = mkstemp(tmpname);
+-	if (fd == -1)
+-		return NULL;
+-	FILE *out = fdopen(fd, "w");
+-	if (!out) {
+-		int saved = errno;
+-		if (close(fd))
+-			perror(tmpname);
+-		if (unlink(tmpname))
+-			perror(tmpname);
+-		errno = saved;
+-	}
+-	return out;
++	if (write_error) {
++		fprintf(stderr, "error: incomplete defconfig output; retained %s\n", tmpname);
++		return 1;
++	}
++	if (rename(tmpname, filename)) {
++		perror(filename);
++		fprintf(stderr, "error: defconfig publication failed; retained %s\n", tmpname);
++		return 1;
++	}
++	return 0;
+ }
+ 
+ int conf_write(const char *name)
+@@ -1072,8 +1098,10 @@
+ 		}
+ 
+ 		int length = snprintf(oldname, sizeof(oldname), "%s.old", name);
+-		if (length < 0 || (size_t)length >= sizeof(oldname))
++		if (length < 0 || (size_t)length >= sizeof(oldname)) {
++			fprintf(stderr, "error: backup path too long; retained %s\n", tmpname);
+ 			return 1;
++		}
+ 		/* Preserve the current file without removing its live directory entry. */
+ 		char backup[PATH_MAX + 1];
+ 		length = snprintf(backup, sizeof(backup), "%s.old", tmpname);
+@@ -1138,11 +1166,14 @@
+ 	ret = ferror(out); /* error check for all fprintf() calls */
+ 	if (fclose(out))
+ 		ret = 1;
+-	if (ret)
+-		return -1;
++	if (ret) {
++		fprintf(stderr, "error: incomplete dependency output; retained %s\n", tmp);
++		return -1;
++	}
+ 
+ 	if (rename(tmp, name)) {
+-		perror("rename");
++		perror(name);
++		fprintf(stderr, "error: dependency publication failed; retained %s\n", tmp);
+ 		return -1;
+ 	}
+ 
+@@ -1252,11 +1283,14 @@
+ 	ret = ferror(file);
+ 	if (fclose(file))
+ 		ret = 1;
+-	if (ret)
+-		return -1;
++	if (ret) {
++		fprintf(stderr, "error: incomplete generated output; retained %s\n", tmp);
++		return -1;
++	}
+ 
+ 	if (rename(tmp, filename)) {
+-		perror("rename");
++		perror(filename);
++		fprintf(stderr, "error: generated output publication failed; retained %s\n", tmp);
+ 		return -1;
+ 	}
+ 
+--- a/scripts/kconfig/lexer.l
++++ b/scripts/kconfig/lexer.l
+@@ -10,6 +10,7 @@
+ #include <assert.h>
+ #include <errno.h>
+ #include <limits.h>
++#include <stdint.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -36,7 +37,7 @@
+ static int prev_prev_token = T_EOL;
+ static int prev_token = T_EOL;
+ static char *text;
+-static int text_size, text_asize;
++static size_t text_size, text_asize;
+ 
+ struct buffer {
+ 	struct buffer *parent;
+@@ -48,7 +49,7 @@
+ 
+ static struct buffer *current_buf;
+ 
+-static int last_ts, first_ts;
++static size_t last_ts, first_ts;
+ 
+ static char *expand_token(const char *in, size_t n);
+ static void append_expanded_string(const char *in);
+@@ -63,12 +64,17 @@
+ 	*text = 0;
+ }
+ 
+-static void append_string(const char *str, int size)
+-{
+-	int new_size = text_size + size + 1;
++static void append_string(const char *str, size_t size)
++{
++	if (size > SIZE_MAX - text_size - 1) {
++		fprintf(stderr, "%s:%d: error: lexer string length overflow\n",
++			cur_filename, yylineno);
++		exit(EXIT_FAILURE);
++	}
++	size_t new_size = text_size + size + 1;
+ 	if (new_size > text_asize) {
+-		new_size += START_STRSIZE - 1;
+-		new_size &= -START_STRSIZE;
++		if (new_size <= SIZE_MAX - (START_STRSIZE - 1))
++			new_size = (new_size + START_STRSIZE - 1) & ~(size_t)(START_STRSIZE - 1);
+ 		text = xrealloc(text, new_size);
+ 		text_asize = new_size;
+ 	}
+@@ -77,11 +83,28 @@
+ 	text[text_size] = 0;
+ }
+ 
+-static void alloc_string(const char *str, int size)
+-{
++static void alloc_string(const char *str, size_t size)
++{
++	if (size == SIZE_MAX) {
++		fprintf(stderr, "%s:%d: error: lexer string length overflow\n",
++			cur_filename, yylineno);
++		exit(EXIT_FAILURE);
++	}
+ 	text = xmalloc(size + 1);
+ 	memcpy(text, str, size);
+ 	text[size] = 0;
++}
++
++static void close_source_stream(void)
++{
++	bool failed = ferror(yyin) != 0;
++	if (fclose(yyin))
++		failed = true;
++	if (failed) {
++		fprintf(stderr, "%s: error: incomplete source stream read or close\n",
++			cur_filename);
++		exit(EXIT_FAILURE);
++	}
+ }
+ 
+ static void warn_ignored_character(char chr)
+@@ -206,14 +229,15 @@
+ 
+ <HELP>{
+ 	[ \t]+	{
+-		int ts, i;
+-
+-		ts = 0;
+-		for (i = 0; i < yyleng; i++) {
+-			if (yytext[i] == '\t')
+-				ts = (ts & ~7) + 8;
+-			else
+-				ts++;
++		size_t ts = 0;
++		for (int i = 0; i < yyleng; i++) {
++			size_t step = yytext[i] == '\t' ? 8 - ts % 8 : 1;
++			if (ts > SIZE_MAX - step) {
++				fprintf(stderr, "%s:%d: error: help indentation overflow\n",
++					cur_filename, yylineno);
++				exit(EXIT_FAILURE);
++			}
++			ts += step;
+ 		}
+ 		last_ts = ts;
+ 		if (first_ts) {
+@@ -263,7 +287,7 @@
+ 		zconf_endfile();
+ 		return T_EOL;
+ 	}
+-	fclose(yyin);
++	close_source_stream();
+ 	yyterminate();
+ }
+ 
+@@ -457,7 +481,7 @@
+ {
+ 	struct buffer *tmp;
+ 
+-	fclose(yyin);
++	close_source_stream();
+ 	yy_delete_buffer(YY_CURRENT_BUFFER);
+ 	yy_switch_to_buffer(current_buf->state);
+ 	yylineno = current_buf->yylineno;
+--- a/scripts/kconfig/symbol.c
++++ b/scripts/kconfig/symbol.c
+@@ -711,11 +711,14 @@
+ 		return true;
+ 	case S_BOOLEAN:
+ 	case S_TRISTATE:
++		if (!str[0] || str[1])
++			return false;
+ 		switch (str[0]) {
+ 		case 'y': case 'Y':
+-		case 'm': case 'M':
+ 		case 'n': case 'N':
+ 			return true;
++		case 'm': case 'M':
++			return sym->type == S_TRISTATE;
+ 		}
+ 		return false;
+ 	default:
+@@ -751,6 +754,8 @@
+ 		       val <= sym_get_range_val(prop->expr->right.sym, 16);
+ 	case S_BOOLEAN:
+ 	case S_TRISTATE:
++		if (!sym_string_valid(sym, str))
++			return false;
+ 		switch (str[0]) {
+ 		case 'y': case 'Y':
+ 			return sym_tristate_within_range(sym, yes);
+@@ -769,11 +774,12 @@
+ {
+ 	const char *oldval;
+ 	char *val;
+-	int size;
+ 
+ 	switch (sym->type) {
+ 	case S_BOOLEAN:
+ 	case S_TRISTATE:
++		if (!sym_string_valid(sym, newval))
++			return false;
+ 		switch (newval[0]) {
+ 		case 'y': case 'Y':
+ 			return sym_set_tristate_value(sym, yes);
+@@ -790,24 +796,28 @@
+ 	if (!sym_string_within_range(sym, newval))
+ 		return false;
+ 
++	size_t length = strlen(newval);
++	size_t prefix = sym->type == S_HEX &&
++		(newval[0] != '0' || (newval[1] != 'x' && newval[1] != 'X')) ? 2 : 0;
++	if (length > SIZE_MAX - 1 - prefix)
++		return false;
++
+ 	if (!(sym->flags & SYMBOL_DEF_USER)) {
+ 		sym->flags |= SYMBOL_DEF_USER;
+ 		sym_set_changed(sym);
+ 	}
+ 
+ 	oldval = sym->def[S_DEF_USER].val;
+-	size = strlen(newval) + 1;
+-	if (sym->type == S_HEX && (newval[0] != '0' || (newval[1] != 'x' && newval[1] != 'X'))) {
+-		size += 2;
+-		sym->def[S_DEF_USER].val = val = xmalloc(size);
+-		*val++ = '0';
+-		*val++ = 'x';
+-	} else if (!oldval || strcmp(oldval, newval))
+-		sym->def[S_DEF_USER].val = val = xmalloc(size);
+-	else
++	if (!prefix && oldval && !strcmp(oldval, newval))
+ 		return true;
+ 
+-	strcpy(val, newval);
++	val = xmalloc(length + prefix + 1);
++	if (prefix) {
++		val[0] = '0';
++		val[1] = 'x';
++	}
++	memcpy(val + prefix, newval, length + 1);
++	sym->def[S_DEF_USER].val = val;
+ 	free((void *)oldval);
+ 	sym_clear_all_valid();
+ 

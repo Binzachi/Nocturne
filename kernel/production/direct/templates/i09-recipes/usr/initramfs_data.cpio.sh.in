@@ -1,0 +1,3 @@
+#!@N_HOST_BIN@/env bash
+set -euo pipefail
+sh @N_KERNEL_SOURCE@/usr/gen_initramfs.sh -o usr/initramfs_data.cpio -l usr/.initramfs_data.cpio.d    -d "Fri Dec 18 10:03:01 UTC 2026" @N_KERNEL_SOURCE@/usr/default_cpio_list

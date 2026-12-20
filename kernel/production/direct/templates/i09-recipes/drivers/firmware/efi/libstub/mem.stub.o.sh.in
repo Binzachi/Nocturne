@@ -1,0 +1,7 @@
+#!@N_HOST_BIN@/env bash
+set -euo pipefail
+strip --strip-debug -o drivers/firmware/efi/libstub/mem.stub.o drivers/firmware/efi/libstub/mem.o
+objdump -r drivers/firmware/efi/libstub/mem.stub.o > drivers/firmware/efi/libstub/mem.stub.o.reloc-check
+if grep R_X86_64_64 drivers/firmware/efi/libstub/mem.stub.o.reloc-check; then echo "Forbidden absolute EFI relocation" >&2; exit 1; fi
+rm -- drivers/firmware/efi/libstub/mem.stub.o.reloc-check
+objcopy --remove-section=.note.gnu.property drivers/firmware/efi/libstub/mem.o drivers/firmware/efi/libstub/mem.stub.o

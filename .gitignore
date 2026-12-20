@@ -1,0 +1,47 @@
+# Private operational state and generated output
+/.scratch/
+/validation-vm/
+/.codex/
+/.agents/
+/build/
+/dist/
+**/build/
+**/out/
+*.iso
+*.raw
+*.qcow*
+*.efi
+*.o
+*.obj
+*.ko
+*.ko.zst
+*.log
+*.tmp
+*.swp
+*~
+*.pem
+*.key
+*.p12
+*.pfx
+.env
+.env.*
+**/__pycache__/
+
+# Additional generated binaries and virtual-machine state
+*.dll
+*.exe
+*.so
+*.vdi
+*.vmdk
+*.vhd
+*.vhdx
+*.avhd
+*.avhdx
+*.nvram
+OVMF_VARS*.fd
+
+# Additional temporary and private material
+*.py[cod]
+*.swo
+id_rsa
+id_ed25519

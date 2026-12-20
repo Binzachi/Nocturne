@@ -1,0 +1,230 @@
+--- a/drivers/net/wireless/realtek/rtw89/core.h
++++ b/drivers/net/wireless/realtek/rtw89/core.h
+@@ -71,8 +71,11 @@
+ 	 sizeof(struct ieee80211_radiotap_tlv) + \
+ 	 ALIGN(sizeof(struct ieee80211_radiotap_eht_usig), 4))
+ #define RTW89_RADIOTAP_ROOM \
+-	ALIGN(max3(RTW89_RADIOTAP_ROOM_VHT, RTW89_RADIOTAP_ROOM_HE, \
+-		   RTW89_RADIOTAP_ROOM_EHT), 64)
++	({ \
++		const size_t __eht_room = RTW89_RADIOTAP_ROOM_EHT; \
++		ALIGN(max3(RTW89_RADIOTAP_ROOM_VHT, RTW89_RADIOTAP_ROOM_HE, \
++			   __eht_room), 64); \
++	})
+ 
+ #define RTW89_HTC_MASK_VARIANT GENMASK(1, 0)
+ #define RTW89_HTC_VARIANT_HE 3
+--- a/drivers/net/wireless/realtek/rtw89/core.c
++++ b/drivers/net/wireless/realtek/rtw89/core.c
+@@ -1248,7 +1248,9 @@
+ 		desc_info->gi_ltf = 1;
+ 
+ 	if (flags & IEEE80211_TX_RC_VHT_MCS) {
+-		nss = umin(idx >> 4, ARRAY_SIZE(hw_rate->vht) - 1);
++		const size_t max_nss = ARRAY_SIZE(hw_rate->vht) - 1;
++
++		nss = umin(idx >> 4, max_nss);
+ 		mcs = idx & 0xf;
+ 		desc_info->data_rate = hw_rate->vht[nss] + mcs;
+ 	} else if (flags & IEEE80211_TX_RC_MCS) {
+--- a/drivers/net/wireless/realtek/rtw89/phy.c
++++ b/drivers/net/wireless/realtek/rtw89/phy.c
+@@ -6165,6 +6165,9 @@
+ 	const struct rtw89_physts_regs *physts = phy->physts;
+ 	struct rtw89_tx_stat_info *tx_stat = &bb->tx_stat;
+ 	const struct rtw89_chip_info *chip = rtwdev->chip;
++	const size_t info_count = ARRAY_SIZE(tx_stat->info);
++	const size_t common_ctrl_count = ARRAY_SIZE(tx_stat->common_ctrl);
++	const size_t txpwr_count = ARRAY_SIZE(tx_stat->txpwr);
+ 	u32 reg_nr;
+ 	u32 val;
+ 	u32 i;
+@@ -6178,16 +6181,16 @@
+ 	rtw89_phy_write32_mask(rtwdev, physts->mac_phy_intf_sel.addr,
+ 			       physts->mac_phy_intf_sel.mask, val);
+ 
+-	reg_nr = min(physts->tx_info.reg_nr, ARRAY_SIZE(tx_stat->info));
++	reg_nr = min(physts->tx_info.reg_nr, info_count);
+ 	for (i = 0; i < reg_nr; i++)
+ 		tx_stat->info[i] = rtw89_phy_read32(rtwdev, physts->tx_info.regs[i]);
+ 
+-	reg_nr = min(physts->tx_common_ctrl.reg_nr, ARRAY_SIZE(tx_stat->common_ctrl));
++	reg_nr = min(physts->tx_common_ctrl.reg_nr, common_ctrl_count);
+ 	for (i = 0; i < reg_nr; i++)
+ 		tx_stat->common_ctrl[i] =
+ 			rtw89_phy_read32(rtwdev, physts->tx_common_ctrl.regs[i]);
+ 
+-	reg_nr = min(chip->rf_path_num, ARRAY_SIZE(tx_stat->txpwr));
++	reg_nr = min(chip->rf_path_num, txpwr_count);
+ 	for (i = 0; i < reg_nr; i++)
+ 		tx_stat->txpwr[i] = rtw89_phy_read32_mask(rtwdev, physts->txpwr[i].addr,
+ 							  physts->txpwr[i].mask);
+--- a/drivers/net/wireless/realtek/rtw89/debug.c
++++ b/drivers/net/wireless/realtek/rtw89/debug.c
+@@ -4378,6 +4378,9 @@
+ 	const struct rtw89_chip_info *chip = rtwdev->chip;
+ 	char *p = buf, *end = buf + bufsz;
+ 	u8 factor = chip->txpwr_factor_rf;
++	const size_t info_count = ARRAY_SIZE(tx_stat->info);
++	const size_t common_ctrl_count = ARRAY_SIZE(tx_stat->common_ctrl);
++	const size_t txpwr_count = ARRAY_SIZE(tx_stat->txpwr);
+ 	u32 reg_nr;
+ 	s32 val;
+ 	int i;
+@@ -4428,7 +4431,7 @@
+ 	val = sign_extend32(tx_stat->tmac_txpwr, 8);
+ 	p += scnprintf(p, end - p, "TXPWR TMAC: %d,", val >> factor);
+ 
+-	reg_nr = min(chip->rf_path_num, ARRAY_SIZE(tx_stat->txpwr));
++	reg_nr = min(chip->rf_path_num, txpwr_count);
+ 	for (i = 0; i < reg_nr; i++) {
+ 		val = sign_extend32(tx_stat->txpwr[i], 8);
+ 		p += scnprintf(p, end - p, " P%d: %d%s",
+@@ -4440,14 +4443,14 @@
+ 		       tx_stat->max_mcs, tx_stat->stbc);
+ 
+ 	p += scnprintf(p, end - p, "Info: [");
+-	reg_nr = min(physts->tx_info.reg_nr, ARRAY_SIZE(tx_stat->info));
++	reg_nr = min(physts->tx_info.reg_nr, info_count);
+ 	for (i = 0; i < reg_nr; i++)
+ 		p += scnprintf(p, end - p, "0x%08x%s",
+ 			       tx_stat->info[i], (i < reg_nr - 1) ? ", " : "");
+ 	p += scnprintf(p, end - p, "]\n");
+ 
+ 	p += scnprintf(p, end - p, "Common ctrl: [");
+-	reg_nr = min(physts->tx_common_ctrl.reg_nr, ARRAY_SIZE(tx_stat->common_ctrl));
++	reg_nr = min(physts->tx_common_ctrl.reg_nr, common_ctrl_count);
+ 	for (i = 0; i < reg_nr; i++)
+ 		p += scnprintf(p, end - p, "0x%08x%s",
+ 			       tx_stat->common_ctrl[i], (i < reg_nr - 1) ? ", " : "");
+--- a/drivers/gpio/gpio-ltc4283.c
++++ b/drivers/gpio/gpio-ltc4283.c
+@@ -35,6 +35,7 @@
+ 
+ static int ltc4283_pgio_get_direction(const struct ltc4283_gpio *st, unsigned int off)
+ {
++	unsigned long mask;
+ 	unsigned int val;
+ 	int ret;
+ 
+@@ -42,7 +43,8 @@
+ 	if (ret)
+ 		return ret;
+ 
+-	val = field_get(LTC4283_PGIO_CFG_MASK(off), val);
++	mask = LTC4283_PGIO_CFG_MASK(off);
++	val = field_get(mask, val);
+ 	if (val == LTC4283_PGIO_DIR_IN)
+ 		return GPIO_LINE_DIRECTION_IN;
+ 
+@@ -72,14 +74,15 @@
+ 				      unsigned int off, bool input)
+ {
+ 	if (off >= LTC4283_PGIOX_START_NR) {
++		const unsigned long mask = LTC4283_PGIO_CFG_MASK(off);
+ 		unsigned int val = LTC4283_PGIO_DIR_OUT;
+ 
+ 		if (input)
+ 			val = LTC4283_PGIO_DIR_IN;
+ 
+-		val = field_prep(LTC4283_PGIO_CFG_MASK(off), val);
++		val = field_prep(mask, val);
+ 		return regmap_update_bits(st->regmap, LTC4283_PGIO_CONFIG,
+-					  LTC4283_PGIO_CFG_MASK(off), val);
++					  mask, val);
+ 	}
+ 
+ 	return regmap_update_bits(st->regmap, LTC4283_ADIO_CONFIG,
+--- a/drivers/net/phy/air_an8801.c
++++ b/drivers/net/phy/air_an8801.c
+@@ -296,8 +296,9 @@
+ 	}
+ 
+ 	if (blink) {
+-		blink_dur = (u16)min(hw_delay_on + hw_delay_off,
+-				     LED_BLINK_DUR_MASK);
++		const unsigned long duration_mask = LED_BLINK_DUR_MASK;
++
++		blink_dur = (u16)min(hw_delay_on + hw_delay_off, duration_mask);
+ 		ret = phy_write_mmd(phydev, MDIO_MMD_VEND2, LED_BLINK_DUR,
+ 				    blink_dur);
+ 		if (ret)
+--- a/drivers/net/can/kvaser_pciefd/kvaser_pciefd_core.c
++++ b/drivers/net/can/kvaser_pciefd/kvaser_pciefd_core.c
+@@ -1148,12 +1148,13 @@
+ 
+ static int kvaser_pciefd_setup_board(struct kvaser_pciefd *pcie)
+ {
++	unsigned long nr_channels;
+ 	u32 version, srb_status, build;
+ 
+ 	version = ioread32(KVASER_PCIEFD_SYSID_ADDR(pcie) + KVASER_PCIEFD_SYSID_VERSION_REG);
+ 	build = ioread32(KVASER_PCIEFD_SYSID_ADDR(pcie) + KVASER_PCIEFD_SYSID_BUILD_REG);
+-	pcie->nr_channels = min(KVASER_PCIEFD_MAX_CAN_CHANNELS,
+-				FIELD_GET(KVASER_PCIEFD_SYSID_VERSION_NR_CHAN_MASK, version));
++	nr_channels = FIELD_GET(KVASER_PCIEFD_SYSID_VERSION_NR_CHAN_MASK, version);
++	pcie->nr_channels = min(KVASER_PCIEFD_MAX_CAN_CHANNELS, nr_channels);
+ 	pcie->fw_version.major = FIELD_GET(KVASER_PCIEFD_SYSID_VERSION_MAJOR_MASK, version);
+ 	pcie->fw_version.minor = FIELD_GET(KVASER_PCIEFD_SYSID_VERSION_MINOR_MASK, version);
+ 	pcie->fw_version.build = FIELD_GET(KVASER_PCIEFD_SYSID_BUILD_SEQ_MASK, build);
+--- a/drivers/usb/host/xhci.c
++++ b/drivers/usb/host/xhci.c
+@@ -5441,6 +5441,7 @@
+ 	int			retval;
+ 	u32			hcs_params1;
+ 	u32			hc_capbase;
++	unsigned long		slots, ports, intrs;
+ 
+ 	/* Accept arbitrarily long scatter-gather lists */
+ 	hcd->self.sg_tablesize = ~0;
+@@ -5480,14 +5481,17 @@
+ 		xhci->hcc_params2 = readl(&xhci->cap_regs->hcc_params2);
+ 
+ 	xhci->dma_mask_bits = 64;
+-	xhci->max_slots = min(FIELD_GET(HCS_SLOTS_MASK, hcs_params1), MAX_HC_SLOTS);
+-	xhci->max_ports = min(FIELD_GET(HCS_MAX_PORTS, hcs_params1), MAX_HC_PORTS);
++	slots = FIELD_GET(HCS_SLOTS_MASK, hcs_params1);
++	ports = FIELD_GET(HCS_MAX_PORTS, hcs_params1);
++	intrs = FIELD_GET(HCS_MAX_INTRS, hcs_params1);
++	xhci->max_slots = min(slots, MAX_HC_SLOTS);
++	xhci->max_ports = min(ports, MAX_HC_PORTS);
+ 
+ 	/* xhci-plat or xhci-pci might have set max_interrupters already */
+ 	if (!xhci->max_interrupters)
+-		xhci->max_interrupters = min(FIELD_GET(HCS_MAX_INTRS, hcs_params1), MAX_HC_INTRS);
+-	else if (xhci->max_interrupters > FIELD_GET(HCS_MAX_INTRS, hcs_params1))
+-		xhci->max_interrupters = FIELD_GET(HCS_MAX_INTRS, hcs_params1);
++		xhci->max_interrupters = min(intrs, MAX_HC_INTRS);
++	else if (xhci->max_interrupters > intrs)
++		xhci->max_interrupters = intrs;
+ 
+ 	xhci->quirks |= quirks;
+ 
+--- a/drivers/net/wwan/t7xx/t7xx_port_proxy.c
++++ b/drivers/net/wwan/t7xx/t7xx_port_proxy.c
+@@ -48,9 +48,6 @@
+ 	for (i = 0, (p) = &(proxy)->ports[i];	\
+ 	     i < (proxy)->port_count;		\
+ 	     i++, (p) = &(proxy)->ports[i])
+-
+-#define T7XX_MAX_POSSIBLE_PORTS_NUM	\
+-	(max(ARRAY_SIZE(t7xx_port_conf), ARRAY_SIZE(t7xx_early_port_conf)))
+ 
+ static const struct t7xx_port_conf t7xx_port_conf[] = {
+ 	{
+@@ -583,11 +580,12 @@
+ {
+ 	struct device *dev = &md->t7xx_dev->pdev->dev;
+ 	struct port_proxy *port_prox;
++	const size_t normal_count = ARRAY_SIZE(t7xx_port_conf);
++	const size_t early_count = ARRAY_SIZE(t7xx_early_port_conf);
++	const size_t max_count = max(normal_count, early_count);
+ 
+ 	port_prox = devm_kzalloc(dev,
+-				 struct_size(port_prox,
+-					     ports,
+-					     T7XX_MAX_POSSIBLE_PORTS_NUM),
++				 struct_size(port_prox, ports, max_count),
+ 				 GFP_KERNEL);
+ 	if (!port_prox)
+ 		return -ENOMEM;
