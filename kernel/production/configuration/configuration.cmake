@@ -1,6 +1,6 @@
 # Generate the exact already-selected configuration's build inputs. This is not
 # a new configuration selection. The earlier independently examined Kconfig C23
-# source and CMake producer are reused without source modifications.
+# source and CMake producer include the established explicit-C23/path correction.
 foreach(required IN ITEMS KERNEL_SOURCE KCONFIG_SOURCE KERNEL_CC KERNEL_CC_PREFIX
                          KERNEL_RUNTIME_PREFIX KERNEL_HOST_CC KERNEL_PAHOLE)
     if(NOT DEFINED ${required} OR NOT IS_ABSOLUTE "${${required}}" OR
@@ -43,13 +43,20 @@ set(config_command "${config_auto}.cmd")
 set(config_header "${CMAKE_CURRENT_BINARY_DIR}/include/generated/autoconf.h")
 set(config_rust "${CMAKE_CURRENT_BINARY_DIR}/include/generated/rustc_cfg")
 set(config_tmp "${CMAKE_CURRENT_BINARY_DIR}/configuration-tmp")
+# Bind metadata to the actual installed-layout compiler invoked via its xgcc alias.
+execute_process(COMMAND "${KERNEL_CC}" --version
+    OUTPUT_VARIABLE selected_driver_version COMMAND_ERROR_IS_FATAL ANY)
+string(REGEX MATCH "^[^\r\n]+" selected_driver_version "${selected_driver_version}")
+if(NOT selected_driver_version STREQUAL "xgcc (GCC) 16.2.1 20261212")
+    message(FATAL_ERROR "Actual compiler version differs from the approved configuration: ${selected_driver_version}")
+endif()
 set(config_environment
     "PATH=${KERNEL_TOOL_PATH}" "HOME=${CMAKE_CURRENT_BINARY_DIR}" "LC_ALL=C"
     "TMPDIR=${config_tmp}" "CONFIG_SHELL=sh" "BASH=bash"
     "HOSTCC=${KERNEL_HOST_CC}" "HOSTCXX=g++" "CROSS_COMPILE="
     "AR=ar" "ARCH=x86_64" "SRCARCH=x86" "BINDGEN=bindgen"
-    "CC=${KERNEL_CC} -B${KERNEL_CC_PREFIX}/ -B${KERNEL_RUNTIME_PREFIX}/"
-    "CC_VERSION_TEXT=xgcc (GCC) 16.2.1 20261212" "KERNELVERSION=7.3.9"
+    "CC=${KERNEL_CC} -B${KERNEL_RUNTIME_PREFIX}/ -B${KERNEL_CC_PREFIX}/"
+    "CC_VERSION_TEXT=${selected_driver_version}" "KERNELVERSION=7.3.9"
     "LD=ld" "NM=nm" "OBJCOPY=objcopy" "OBJDUMP=objdump"
     "READELF=readelf" "STRIP=strip" "PAHOLE=${KERNEL_PAHOLE}"
     "PAHOLE_VERSION=132" "PYTHON3=python3" "RUSTC=rustc"
@@ -70,7 +77,8 @@ add_custom_command(
     COMMAND "${config_tool_rmdir}" -- "${config_tmp}"
     DEPENDS conf "${config_input}" "${config_identity}" "${config_dependencies_file}"
             ${config_source_dependencies}
-            "${KERNEL_CC}" "${KERNEL_CC_PREFIX}/cc1" "${KERNEL_CC_PREFIX}/as"
+            "${KERNEL_CC}" "${KERNEL_CC_PREFIX}/cc1"
+            "${KERNEL_RUNTIME_PREFIX}/libgcc.a"
             "${KERNEL_HOST_CC}" "${KERNEL_PAHOLE}"
             "${config_tool_as}" "${config_tool_ld}" "${config_tool_ar}"
             "${config_tool_nm}" "${config_tool_objcopy}"

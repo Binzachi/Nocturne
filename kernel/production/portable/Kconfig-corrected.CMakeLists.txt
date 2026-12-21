@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: GPL-2.0
+cmake_minimum_required(VERSION 3.21)
+
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_CURRENT_BINARY_DIR)
+    message(FATAL_ERROR "An out-of-source Kconfig build is required")
+endif()
+
+project(NocturneKconfig LANGUAGES C)
+
+if(NOT CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang)$")
+    message(FATAL_ERROR "The current candidate requires GCC or Clang")
+endif()
+
+if(NOT CMAKE_GENERATOR STREQUAL "Ninja")
+    message(FATAL_ERROR "The current candidate uses Ninja")
+endif()
+
+find_package(BISON REQUIRED)
+find_package(FLEX REQUIRED)
+
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+set(parser_c "${CMAKE_CURRENT_BINARY_DIR}/parser.tab.c")
+set(parser_h "${CMAKE_CURRENT_BINARY_DIR}/parser.tab.h")
+set(lexer_c "${CMAKE_CURRENT_BINARY_DIR}/lexer.lex.c")
+
+add_custom_command(
+    OUTPUT "${parser_c}" "${parser_h}"
+    COMMAND "${BISON_EXECUTABLE}" -o parser.tab.c
+            --defines=parser.tab.h -t -l
+            "${CMAKE_CURRENT_SOURCE_DIR}/parser.y"
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/parser.y"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    VERBATIM
+)
+
+add_custom_command(
+    OUTPUT "${lexer_c}"
+    COMMAND "${FLEX_EXECUTABLE}" "-o${lexer_c}" -L
+            "${CMAKE_CURRENT_SOURCE_DIR}/lexer.l"
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/lexer.l"
+    VERBATIM
+)
+
+set_source_files_properties("${lexer_c}" PROPERTIES
+    OBJECT_DEPENDS "${parser_h}"
+)
+
+add_executable(conf
+    conf.c
+    confdata.c
+    expr.c
+    menu.c
+    preprocess.c
+    symbol.c
+    util.c
+    "${lexer_c}"
+    "${parser_c}"
+    "${parser_h}"
+)
+
+target_include_directories(conf PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${CMAKE_CURRENT_BINARY_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../include"
+)
+
+target_compile_definitions(conf PRIVATE _POSIX_C_SOURCE=200809L)
+
+# Preserve diagnostic filenames without embedding the checkout or build location.
+get_filename_component(kconfig_overlay_root "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+target_compile_options(conf PRIVATE
+    -std=c23
+    "-fmacro-prefix-map=${kconfig_overlay_root}/="
+    "-fmacro-prefix-map=${CMAKE_CURRENT_BINARY_DIR}/=generated/kconfig/"
+    -include "${CMAKE_CURRENT_SOURCE_DIR}/c23-mode.h"
+    -O2
+    -fomit-frame-pointer
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+    -Wmissing-prototypes
+    -Wstrict-prototypes
+)
+
+target_link_options(conf PRIVATE -fuse-ld=bfd)

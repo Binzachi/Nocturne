@@ -10,7 +10,7 @@ Nocturne is an owner-directed operating-system project built from a maintained L
 
 The current kernel is derived from Linux 7.3.9, using the established C23 migration and CMake/Ninja production methodology. The canonical kernel and 5,859 module artifacts have been compiled, the modules signed and cryptographically verified, and the kernel booted through native UEFI in the permanent validation VM.
 
-Original C23 initialization, a freestanding runtime, native utilities and `nsh` now run interactively on that kernel. The current environment includes original console typography, semantic color presentation, command editing, history, completion, contextual help, file viewing, quoting and streaming pipelines. Persistent installation, runtime module loading, complete kernel-build independence and full operating-system functionality are not established.
+Original C23 initialization, a freestanding runtime, native utilities and `nsh` now run interactively on that kernel. The current environment includes original console typography, semantic color presentation, command editing, history, completion, contextual help, file viewing, quoting and streaming pipelines. The transported kernel has also booted with enforced module signatures and a newly signed `loop` module. Persistent installation, broader module functionality, separate-machine portability and full operating-system functionality are not established.
 
 ## Systems
 
@@ -32,7 +32,7 @@ No existing distribution userspace, desktop or service manager is the architectu
 
 ## Building from source
 
-The tracked [kernel foundation](kernel/README.md) contains the exact current configuration, maintained-source identity, ordered source transformations and production recipe. The [direct production recipe](kernel/production/direct/README.md) preserves the established CMake/Ninja contract. It is not yet a standalone build system: necessary generated inputs and host-tool dependencies remain bound to the native development environment. There is not yet a supported clean-host build command. Do not treat the preserved recipe as one.
+The tracked [kernel foundation](kernel/README.md) contains the exact current configuration, maintained-source identity, ordered source transformations and production recipe. The [portable production checkpoint](kernel/production/portable/README.md) records the exact private transport archive and demonstrated clean-input production on the current compatible host: 45,055 operations, 23,493 exact selected artifact matches, all 5,859 modules signed and verified, and actual VM boot of the transported candidate. The [direct production recipe](kernel/production/direct/README.md) retains the established templates used by the producer. The corrected operational drivers passed their normal verification and keyless indexing modes, and their revised guards passed against the live production graphs. Fresh-build and signing-dispatch execution of the revised drivers remains unverified; the original fully demonstrated transport is preserved. A public distribution and independently verified second-host build are not established.
 
 Independent source production is a project requirement. The intended supported build begins with verified upstream source, the selected Nocturne revision and its documented, identity-verified production toolchain; it must generate its own required intermediates and permit independent user-controlled signing. Neither this project nor its eventual users should need the owner's historical workspace or compiled outputs.
 
