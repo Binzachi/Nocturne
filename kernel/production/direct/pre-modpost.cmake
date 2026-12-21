@@ -290,12 +290,23 @@ endif()
 math(EXPR length "${end}+9")
 string(SUBSTRING "${block}" 0 ${length} block)
 string(REPLACE [=[${frozen_inputs}]=] [=[${frozen_inputs} ${nocturne_modpost_relative_inputs}]=] block "${block}")
+set(nocturne_stable_input_script "${CMAKE_CURRENT_LIST_DIR}/stable-input.cmake")
+set(modpost_command [=[COMMAND "@N_GENERATED_ROOT@/scripts/mod/modpost" "-M" "-a" "-N" "-o" "Module.symvers" "-n" "-T" "modules.order" "vmlinux.o"]=])
+string(FIND "${block}" "${modpost_command}" modpost_command_position)
+if(modpost_command_position LESS 0)
+    message(FATAL_ERROR "Retained Modpost producer command differs")
+endif()
+string(REPLACE "${modpost_command}"
+    [=[COMMAND "${CMAKE_COMMAND}" -DN_OPERATION=modpost "-DN_BUILD=@N_DIRECT_BUILD@" "-DN_TOOL=@N_GENERATED_ROOT@/scripts/mod/modpost" "-DN_OUTPUT=@N_DIRECT_BUILD@/Module.symvers" -P "${nocturne_stable_input_script}"]=]
+    block "${block}")
 string(CONFIGURE "${block}" bound @ONLY)
 string(REPLACE "${N_COMPILER_DIR}/xgcc" "${KERNEL_CC}" bound "${bound}")
 if(bound MATCHES "@N_[A-Z_]+@")
     message(FATAL_ERROR "Unresolved Modpost rule binding")
 endif()
 cmake_language(EVAL CODE "${bound}")
+add_custom_command(OUTPUT "${N_DIRECT_BUILD}/Module.symvers" APPEND
+    DEPENDS "${nocturne_stable_input_script}")
 # Select the genuine complete pre-Modpost boundary, including the module
 # aggregates and every current source-record producer. No final .ko build.
 set(premodpost_inputs "${N_DIRECT_BUILD}/scripts/mod/modpost")

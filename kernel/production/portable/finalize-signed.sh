@@ -18,6 +18,12 @@ readonly run="$parent/$leaf"
 [[ -O $parent && ! -e $run && ! -L $run && $run != "$bundle" && $run != "$bundle/"* && $run != "$unsigned_run" && $run != "$unsigned_run/"* ]] || fail 'Expected a separate new output directory.'
 # Verify the package without mounting it wholesale and require the completed fresh unsigned receipt.
 (cd -- "$bundle" && sha256sum --check --strict --quiet meta/files.sha256 && find -P . -path './meta/files.sha256' -prune -o -path './meta/layout.tsv' -prune -o -printf '%y\t%m\t%p\t%l\n' | sort | cmp -- - meta/layout.tsv) || fail 'Bundle changed.'
+# This manifest is inside the verified distribution and binds the selected public input.
+mapfile -t selected_trust < "$bundle/meta/selected-trust.tsv"
+[[ ${#selected_trust[@]} == 2 && ${selected_trust[0]} =~ ^[0-9a-f]{64}$ && ${selected_trust[1]} =~ ^[0-9a-f]{64}$ ]] || fail 'Invalid selected trust contract.'
+readonly pem_hash=${selected_trust[0]} der_hash=${selected_trust[1]}
+printf '%s  %s\n' "$pem_hash" "$bundle/trust/kernel-signing-public.pem" | sha256sum --check --strict --quiet
+cmp -- "$bundle/meta/selected-trust.tsv" "$unsigned_run/evidence/selected-trust.tsv" || fail 'Unsigned trust contract differs.'
 grep -Fxq $'phase\tclean-unsigned-production-complete' "$unsigned_run/evidence/launcher-status.tsv" && grep -Fxq $'exit_status\t0' "$unsigned_run/evidence/launcher-status.tsv" || fail 'Unsigned production receipt incomplete.'
 (cd -- "$unsigned" && sha256sum --check --strict --quiet "$unsigned_run/evidence/modules.sha256" "$unsigned_run/evidence/metadata-objects.sha256" "$unsigned_run/evidence/kernel-products.sha256") || fail 'Unsigned production contents differ.'
 (cd -- "$unsigned" && find -P . -type f -name '*.ko' -printf '%P\n' | sort | cmp -- - "$bundle/finalization/modules.txt") || fail 'Unsigned module membership differs.'
@@ -46,9 +52,9 @@ common=("$isolator" --unshare-all --unshare-user --unshare-net --disable-userns 
     --setenv PATH /usr/bin:/bin --setenv HOME /work/home --setenv TMPDIR /tmp --setenv LC_ALL C --setenv TZ UTC --setenv N_JOBS "$jobs" --chdir /work)
 phase=sign
 trap 'rc=$?; printf "phase\t%s\nexit_status\t%s\n" "$phase" "$rc" > "$evidence/launcher-status.tsv"; exit "$rc"' EXIT
-"${common[@]}" --ro-bind "$key" /signing-key.pem -- /bin/bash /finalize.sh sign
+"${common[@]}" --ro-bind "$key" /signing-key.pem -- /bin/bash /finalize.sh sign "$pem_hash" "$der_hash"
 phase=index
-"${common[@]}" -- /bin/bash /finalize.sh index
+"${common[@]}" -- /bin/bash /finalize.sh index "$pem_hash" "$der_hash"
 { sed "s:^:lib/modules/$release/:" "$evidence/expected-staged-modules.txt"; printf '%s\n' "boot/vmlinuz-$release" "boot/config-$release" "boot/System.map-$release" development/vmlinux development/Module.symvers trust/kernel-signing-public.pem; for f in modules.alias modules.alias.bin modules.builtin modules.builtin.alias.bin modules.builtin.bin modules.builtin.modinfo modules.dep modules.dep.bin modules.devname modules.order modules.softdep modules.symbols modules.symbols.bin modules.weakdep; do printf 'lib/modules/%s/%s\n' "$release" "$f"; done; } | sort > "$evidence/expected-payload-files.txt"
 (cd -- "$payload" && find -P . -type f -printf '%P\n' | sort | cmp -- - "$evidence/expected-payload-files.txt" && [[ -z $(find -P . ! -type f ! -type d -print -quit) ]] && find -P . -type f -print0 | sort -z | xargs -0 -r sha256sum -- > "$run/SHA256SUMS" && sha256sum --check --strict --quiet "$run/SHA256SUMS") || fail 'Final payload membership or identity differs.'
 (cd -- "$unsigned" && sha256sum --check --strict --quiet "$unsigned_run/evidence/modules.sha256" "$unsigned_run/evidence/metadata-objects.sha256" "$unsigned_run/evidence/kernel-products.sha256") || fail 'Unsigned artifacts changed.'

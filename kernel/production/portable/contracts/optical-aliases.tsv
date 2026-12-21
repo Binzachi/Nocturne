@@ -1,0 +1,5 @@
+usr/bin/mcopy	mtools
+usr/bin/mmd	mtools
+usr/lib/libburn.so.4	libburn.so.4.111.0
+usr/lib/libisoburn.so.1	libisoburn.so.1.115.0
+usr/lib/libisofs.so.6	libisofs.so.6.94.0

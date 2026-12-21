@@ -1,0 +1,16 @@
+9731d71090d0181237b27f9b2db8fb96c904aa07da35aad51baad6ad2d8115ea  ./usr/include/freetype2/freetype/config/ftconfig.h
+0b099b85a787ef6a20774dad096bb74e6cbb89e244f198baad8b135709123d0b  ./usr/include/freetype2/freetype/config/ftheader.h
+17291a7c7306cb051b596bafddf37f928a747bfd7b5a9aa80208b85eff36b266  ./usr/include/freetype2/freetype/config/ftoption.h
+de81744697b6f9f7fe3a49ca320f2a7ea8f2ae905bb96ff161b5b2d1eed25fe2  ./usr/include/freetype2/freetype/config/ftstdlib.h
+0aeaf74f638d1584ccae37f580076a7ac24ef89049749839c3c90dcdda148d5b  ./usr/include/freetype2/freetype/config/integer-types.h
+be37d3886a1a1ab1bcf894259d6a50d90b5fc71e3284b12e818c57710a9c945d  ./usr/include/freetype2/freetype/config/mac-support.h
+7557630cb407f98fbc003300c507ae444b0f7449cab99d80c13f5c343710d06e  ./usr/include/freetype2/freetype/config/public-macros.h
+7a343a0240598631b53adea94284d376979f42cf215e6ad7cfe932d96762497b  ./usr/include/freetype2/freetype/freetype.h
+376e05cbda2fe270031ef19722c6f9d76b9c4c444ff9e0e9c97cf9e3a016111f  ./usr/include/freetype2/freetype/fterrdef.h
+a7547172143ce6309f89492b47ab0e6e69c7fb7f7caa8c81635811fd42673050  ./usr/include/freetype2/freetype/fterrors.h
+779afe61188e7b91dca89a3b9665b8db2d70e57b7bf1c2ec322c5a5fcc1c6816  ./usr/include/freetype2/freetype/ftimage.h
+27a2a1aabbc9f2a99d77c65292272151f12626d10a37ad29571e1847984c4ad6  ./usr/include/freetype2/freetype/ftmoderr.h
+9a41ef1877a9f5f7e5debbf0d701bd393e53e2ae36fb6c34faebf26b8cbc43f2  ./usr/include/freetype2/freetype/ftsystem.h
+dcaa79e39c7495d8f622555bd64b2ea87d6ddcfb8c9bbe9f8c33befcdda4eb9b  ./usr/include/freetype2/freetype/fttypes.h
+1e8028d455a85db4dd19b2019a721d56409f802c2223e78ab5199c22f8b33397  ./usr/include/freetype2/ft2build.h
+0b0e16faaaed2145c89e193bc52f308bfb909ccd182fbed0d2f245329c248fca  ./usr/lib/libfreetype.so.6.20.7

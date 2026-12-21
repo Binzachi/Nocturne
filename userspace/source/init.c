@@ -1,28 +1,82 @@
 #include "runtime.h"
+#include "module-abi.h"
+#include "initial-module.h"
 #include "console-font.h"
 #include "console-bitmap.h"
 /* The initial console has a disposable unprivileged identity. This is not an account database. */
 #define SESSION_ID UINT32_C(65534)
-[[noreturn]] static void stop(const char *operation,long error)
+/* Both diagnostics must be attempted, even if reporting the first fails.
+ * A failed stderr stream must not prevent the secondary report or fatal stop. */
+static void report_failure(const char *operation,long error,
+                           const char *secondary_operation,long secondary_error)
 {
-    if(n_error(operation,error)<0) (void)n_text(2,"Initialization stopped; console output failed\n");
+    const long primary_report=n_error(operation,error);
+    const long secondary_report=secondary_error<0?n_error(secondary_operation,secondary_error):0;
+    if(primary_report<0 || secondary_report<0) {
+        /* Fallback console reporting attempt; failure cannot permit
+         * initialization to continue or create an endless reporting cycle. */
+        (void)n_text(1,"Initialization stopped; console output failed\n");
+    }
+}
+[[noreturn]] static void stop(const char *operation,long error,
+                              const char *secondary_operation,long secondary_error)
+{
+    report_failure(operation,error,secondary_operation,secondary_error);
     /* Keep PID 1 alive; reclaim descendants if an error ends the session. */
     for(;;) {
         int status;
         const long child=n_wait(-1,&status);
         if(child<0) {
-            if(child!=-N_ECHILD) (void)n_error("wait for descendants",child);
+            if(child!=-N_ECHILD) report_failure("wait for descendants",child,NULL,0);
             (void)n_call0(N_PAUSE);
         }
     }
 }
 static void require(long result,const char *operation)
 {
-    if(result<0) stop(operation,result);
+    if(result<0) stop(operation,result,NULL,0);
 }
 static void mount_fs(const char *type,const char *path,uintptr_t flags)
 {
     require(n_call5(N_MOUNT,N_ARG(type),N_ARG(path),N_ARG(type),flags,0),path);
+}
+/* The initial module is a build-selected, root-owned initial filesystem input.
+ * No command-session input can reach this privileged operation. Do not ignore
+ * signature, version or relocation checks; require actual kernel enforcement. */
+static void load_initial_module(void)
+{
+    const long sigfd=n_call4(N_OPENAT,N_ARG(N_AT_FDCWD),
+        N_ARG("/sys/module/module/parameters/sig_enforce"),
+        N_O_RDONLY|N_O_CLOEXEC|N_O_NOFOLLOW,0);
+    require(sigfd,"open module signature policy");
+    char policy[3];
+    size_t used=0;
+    while(used<sizeof(policy)) {
+        const long count=n_call3(N_READ,N_ARG(sigfd),N_ARG(policy+used),sizeof(policy)-used);
+        if(count==-N_EINTR) continue;
+        if(count<0 || (unsigned long)count>sizeof(policy)-used) {
+            const long closed=n_call1(N_CLOSE,N_ARG(sigfd));
+            stop("read module signature policy",count<0?count:-N_EIO,
+                "close module signature policy",closed);
+        }
+        if(count==0) break;
+        used+=(size_t)count;
+    }
+    const long policy_closed=n_call1(N_CLOSE,N_ARG(sigfd));
+    if(used!=2 || policy[0]!='Y' || policy[1]!='\n')
+        stop("module signature enforcement is not enabled",-N_EPERM,
+            "close module signature policy",policy_closed);
+    require(policy_closed,"close module signature policy");
+    const long fd=n_call4(N_OPENAT,N_ARG(N_AT_FDCWD),N_ARG(N_INITIAL_MODULE_PATH),
+        N_O_RDONLY|N_O_CLOEXEC|N_O_NOFOLLOW,0);
+    require(fd,"open initial module");
+    const long loaded=n_call3(N_FINIT_MODULE,N_ARG(fd),N_ARG(""),N_MODULE_INIT_COMPRESSED_FILE);
+    const long closed=n_call1(N_CLOSE,N_ARG(fd));
+    if(loaded!=0) stop("load signed initial module",loaded<0?loaded:-N_EIO,
+        "close initial module",closed);
+    require(closed,"close initial module");
+    require(n_text(1,"Nocturne: signed initial module loaded: " N_INITIAL_MODULE_NAME "\n"),
+        "write initial module status");
 }
 [[noreturn]] static void child_failure(const char *operation,long result)
 {
@@ -95,6 +149,7 @@ int n_main(int argc,char *const argv[])
     mount_fs("devtmpfs","/dev",N_MS_NOSUID|N_MS_NOEXEC);
     mount_fs("proc","/proc",N_MS_RDONLY|N_MS_NOSUID|N_MS_NODEV|N_MS_NOEXEC);
     mount_fs("sysfs","/sys",N_MS_RDONLY|N_MS_NOSUID|N_MS_NODEV|N_MS_NOEXEC);
+    load_initial_module();
     const long session=n_call0(N_FORK);
     require(session,"create command session");
     if(session==0) start_session();
@@ -103,12 +158,12 @@ int n_main(int argc,char *const argv[])
         const long child=n_wait(-1,&status);
         require(child,"wait for command session");
         if(child!=session) continue;
-        if((status&127)!=0) stop("command session terminated by signal",(long)(status&127));
+        if((status&127)!=0) stop("command session terminated by signal",(long)(status&127),NULL,0);
         const int code=(status>>8)&255;
-        if(code!=N_SESSION_POWEROFF && code!=N_SESSION_REBOOT) stop("command session ended unexpectedly",code);
+        if(code!=N_SESSION_POWEROFF && code!=N_SESSION_REBOOT) stop("command session ended unexpectedly",code,NULL,0);
         require(n_text(1,code==N_SESSION_REBOOT?"Nocturne: restarting\n":"Nocturne: powering off\n"),"write shutdown status");
         const long result=n_call4(N_REBOOT,N_REBOOT_MAGIC1,N_REBOOT_MAGIC2,
             code==N_SESSION_REBOOT?N_REBOOT_RESTART:N_REBOOT_POWEROFF,0);
-        stop("power transition returned",result);
+        stop("power transition returned",result,NULL,0);
     }
 }

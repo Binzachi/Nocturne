@@ -1,0 +1,8 @@
+4ee384515a4325315992e61dd957f0fa91f3858fe7c079de59f56edded51de86  ./arch/x86/include/generated/uapi/asm/errno.h
+716ef40c102b1701970c7b0c34e6633d8a0ea1c89e7527252fcb07e63074221d  ./arch/x86/include/generated/uapi/asm/fcntl.h
+9c6ca9e365296a6b66747cbebdcf76972b8cce7aab91e55bf4ab1f3581df9c2a  ./arch/x86/include/generated/uapi/asm/ioctl.h
+857d11a8415a18e7a6ccf23640cf9bddf245a5f90c43b3014d08d3ae19faf952  ./arch/x86/include/generated/uapi/asm/ioctls.h
+cba6faa5749f84248b3e73894fb6731dc558af01f8f5a626d8f44ba6fad46977  ./arch/x86/include/generated/uapi/asm/termbits.h
+b6bdcd528bce555b2ecb58e8a1624e3e13e09312c31318023c4e86b957e2b01f  ./arch/x86/include/generated/uapi/asm/types.h
+41af8a88c5a4f686521c6d3e91f40049108e2b794f45dae57d631e32c167231b  ./arch/x86/include/generated/uapi/asm/unistd_64.h
+1575c186b35f486c729d158ac8422dfa35aabf9503d2121f34a6b9d5f0e04583  ./usr/gen_init_cpio

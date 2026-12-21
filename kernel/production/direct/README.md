@@ -1,8 +1,10 @@
 # Direct kernel production recipe
 
-This is the retained fixed-configuration CMake/Ninja recipe, represented as 67 text templates. `templates.sha256` binds every template. The only transformation of the previously executed recipe is replacement of eight absolute location prefixes by explicit path bindings. No compiler flags, command order, dependency lists, link membership or output rules were changed. Historical internal filenames are retained because the recipe refers to them.
+This directory retains 67 fixed-configuration CMake/Ninja text templates. `templates.sha256` binds their current bytes. The original retained template representation used explicit path bindings in place of eight absolute prefixes; the integrated production now changes the module BTF wrapper and its consuming rules to use an explicit content-preserving base-BTF artifact, and makes Modpost symbol-version publication content preserving. The other 66 template bytes remain unchanged. Historical filenames and the original template hashes remain recorded at the preceding source revision.
 
-## Materialization contract
+## Historical materialization interface
+
+The following is retained for provenance of the prior bound template representation. It is not a standalone supported build of the integrated kernel: the current BTF wrapper requires a third argument which the integrated `final-modules.cmake` supplies. Use the integrated producer for actual production. This historical materializer is not independently qualified as a standalone current production entry point.
 
 Run `cmake -P materialize.cmake` with all of the following `-DNAME=/absolute/path` arguments before `-P`:
 
@@ -20,10 +22,10 @@ Run `cmake -P materialize.cmake` with all of the following `-DNAME=/absolute/pat
 
 The existing recipe contains unquoted shell paths, so the initial binding contract requires canonical, absolute, restricted ASCII path spellings. The owner must verify actual input ownership, identities, directory boundaries, permissions and toolchain closure before using any generated recipe. Materialize into private disk-backed scratch, not into a tracked source directory. The materializer does not configure or execute the generated build.
 
-The authorized current native binding must reproduce all 67 original recipe files byte-for-byte. This establishes preservation of the established recipe for that binding, not validity for other bindings, complete build independence, equivalent compilation on another machine, optimization compliance or runtime acceptance. The current direct production recipe still requires retained generated inputs, reference command records, hosted tools and other recorded dependencies. Do not remove those dependencies or replace the active graph until their necessity and replacement are established. Further source relocation, configuration and runtime verification require their own authorized evidence.
+The earlier authorized native binding reproduced the original 67 recipe files byte-for-byte at its historical source revision. That evidence does not describe the changed BTF wrapper or establish independent execution of materialized historical templates at the current revision. Preserve the original binding and active native graph privately. The integrated consumers provide their own generated inputs and explicit production dependencies; do not supply prior reference intermediates to the integrated workflow.
 
 The canonical module-finalization recipe is separate. Private signing keys, generated objects, host binding values and current production logs do not belong in the tracked repository.
 
-## Required transition to independent production
+## Integrated production interface
 
-This retained representation is an intermediate source contract, not the final public build interface. The future documented clean-input producer must supply `N_GENERATED_ROOT` from its own declared graph, and all other bindings from verified obtainable inputs and selected output locations. It must not require the original reference build, historical command captures, workstation-specific state or failed experimental launchers. See the [independent production contract](../../README.md#independent-production-and-distribution-contract). Preserve the active native graph and necessary inputs until the independently produced candidate has passed the authorized equivalence and execution gates.
+The [integrated producer](../portable/INTEGRATED-PRODUCTION.md) provides the generated inputs from its own declared graph and binds the exact current templates and consumers to reconstructed production tools. Its complete fresh kernel/module production and actual boot have been demonstrated on the current compatible host. Preserve the accepted prior native graph, original sealed archive and historical evidence. Separate-host portability, full change-driven incremental equivalence and comprehensive engineering acceptance remain open. See the [independent production contract](../../README.md#independent-production-and-distribution-contract).

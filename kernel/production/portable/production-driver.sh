@@ -3,13 +3,13 @@
 set -Eeuo pipefail
 umask 077
 fail() { printf 'STOP: %s\n' "$*" >&2; exit 1; }
-[[ $# == 1 && ($1 == verify || $1 == source || $1 == build) ]] || fail 'Invalid namespace phase.'
-readonly mode=$1
+[[ $# == 3 && ($1 == verify || $1 == source || $1 == build) && $2 =~ ^[0-9a-f]{64}$ && $3 =~ ^[0-9a-f]{64}$ ]] || fail 'Invalid namespace phase or selected trust identities.'
+readonly mode=$1 pem_hash=$2 der_hash=$3
 phase=mount-contract
 trap 'rc=$?; printf "phase\t%s\nexit_status\t%s\n" "$phase" "$rc" > "/evidence/namespace-status-$mode.tsv"; exit "$rc"' EXIT
 readonly prefix=/opt/nocturne/compiler cc=/opt/nocturne/compiler/bin/gcc target_cc=/opt/nocturne/compiler/bin/xgcc
 readonly frontend="$prefix/libexec/gcc/x86_64-pc-linux-gnu/16.2.1" runtime_dir="$prefix/lib/gcc/x86_64-pc-linux-gnu/16.2.1"
-for p in /usr /opt/nocturne/compiler /etc /recipe /produce.sh /public-module-certificate.pem; do
+for p in /usr /opt/nocturne/compiler /etc /recipe /produce.sh /public-module-certificate.pem /trust-verifier; do
     awk -v p="$p" '$5==p{n++;if($6!~/(^|,)ro(,|$)/)bad=1}END{exit(n!=1||bad)}' /proc/self/mountinfo || fail "Expected read-only mount: $p"
 done
 [[ $PATH == "$prefix/bin:/usr/bin:/bin" && ! -e /home && ! -L /home && ! -e /root && ! -L /root && ! -e /signing-key.pem && ! -L /signing-key.pem ]] || fail 'Unexpected filesystem exposure.'
@@ -43,10 +43,12 @@ for order in configuration producers; do
 done | tee "/evidence/compiler-programs-${mode}.tsv"
 [[ $("$target_cc" "-B$runtime_dir/" "-B$frontend/" -print-file-name=plugin) == "$runtime_dir/plugin" ]] || fail 'Corrected configuration plugin precedence lost.'
 printf '%s  %s\n' 2219d7e38935f008cf11db6eb54d36762503fd31c137a9813a7ce5989a42018d "$runtime_dir/plugin/include/plugin-version.h" | sha256sum --check --strict
-# Use the established public certificate only. No signing key is exposed.
-printf '%s  %s\n' 662b912c1545ba8824fe4c0fd5b4aa6695ca3906e99d7ce93667b33171bd0b6e /public-module-certificate.pem | sha256sum --check --strict
+# Verify the explicit selected public certificate; no private key is exposed.
+printf '%s  %s\n' "$pem_hash" /public-module-certificate.pem | sha256sum --check --strict
 /usr/bin/openssl x509 -in /public-module-certificate.pem -outform DER | sha256sum > "/evidence/public-certificate-der-${mode}.sha256"
-[[ $(cat "/evidence/public-certificate-der-${mode}.sha256") == '3865dfdeceb22762efba4e6a0c3068c59e86900b9f7de9237c4b7e4b19e43a70  -' ]] || fail 'Public DER identity differs.'
+[[ $(cat "/evidence/public-certificate-der-${mode}.sha256") == "$der_hash  -" ]] || fail 'Public DER identity differs.'
+cn=$(/usr/bin/bash /trust-verifier/verify-module-certificate.sh /public-module-certificate.pem "$pem_hash" "$der_hash" /tmp)
+[[ -n $cn ]] || fail 'Selected certificate profile not established.'
 
 if [[ $mode == verify ]]; then
     phase=verify-tools
@@ -87,6 +89,31 @@ completed=()
 configure_stage() {
     local stage=$1 consumers=$2 premod=$3 final=$4 modules=$5
     phase="configure-$stage"
+    # Supply only bindings consumed by the selected graph extension. Earlier
+    # phases must not seed unused later-stage CLI variables into CMake's cache.
+    local -a stage_bindings=(-DKERNEL_ENABLE_DIRECT_CONSUMERS="$consumers")
+    if [[ $consumers == ON ]]; then
+        stage_bindings+=(
+            -DKERNEL_ENABLE_SPECIALIZED_CONSUMERS="$consumers"
+            -DKERNEL_ENABLE_MODULE_METADATA="$consumers"
+            -DKERNEL_ENABLE_ARCHIVE_CERT_INPUTS="$premod")
+        if [[ $premod == ON ]]; then
+            stage_bindings+=(
+                -DKERNEL_ENABLE_PRE_MODPOST="$premod"
+                -DKERNEL_ENABLE_FINAL_LINK="$final"
+                -DKERNEL_PUBLIC_CERTIFICATE=/public-module-certificate.pem
+                -DKERNEL_PUBLIC_CERTIFICATE_SHA256="$pem_hash"
+                -DKERNEL_PUBLIC_CERTIFICATE_DER_SHA256="$der_hash")
+            if [[ $final == ON ]]; then
+                stage_bindings+=(
+                    -DKERNEL_ENABLE_BOOT_IMAGE="$final"
+                    -DKERNEL_ENABLE_FINAL_MODULES="$modules")
+                if [[ $modules == ON ]]; then
+                    stage_bindings+=(-DKERNEL_MODULE_BTF_JOBS="$N_BTF_JOBS")
+                fi
+            fi
+        fi
+    fi
 /usr/bin/cmake -S /recipe/kernel/production/configuration -B /work/build -G Ninja \
     -DCMAKE_MAKE_PROGRAM=/usr/bin/ninja -DCMAKE_C_COMPILER="$cc" \
     -DBISON_EXECUTABLE=/usr/bin/bison -DFLEX_EXECUTABLE=/usr/bin/flex \
@@ -97,14 +124,16 @@ configure_stage() {
     -DKERNEL_HOST_INCLUDE=/usr/include -DKERNEL_HOST_LIBELF=/usr/lib/libelf-0.197.so \
     -DKERNEL_HOST_LIBXXHASH=/usr/lib/libxxhash.so.0.8.4 -DKERNEL_HOST_LIBOPCODES=/usr/lib/libopcodes.so \
     -DKERNEL_HOST_LIBZ=/usr/lib/libz.so.1.4 \
-    -DKERNEL_ENABLE_DIRECT_CONSUMERS="$consumers" -DKERNEL_ENABLE_SPECIALIZED_CONSUMERS="$consumers" \
-    -DKERNEL_ENABLE_MODULE_METADATA="$consumers" -DKERNEL_ENABLE_ARCHIVE_CERT_INPUTS="$premod" \
-    -DKERNEL_ENABLE_PRE_MODPOST="$premod" -DKERNEL_ENABLE_FINAL_LINK="$final" \
-    -DKERNEL_PUBLIC_CERTIFICATE=/public-module-certificate.pem \
-    -DKERNEL_PUBLIC_CERTIFICATE_SHA256=662b912c1545ba8824fe4c0fd5b4aa6695ca3906e99d7ce93667b33171bd0b6e \
-    -DKERNEL_PUBLIC_CERTIFICATE_DER_SHA256=3865dfdeceb22762efba4e6a0c3068c59e86900b9f7de9237c4b7e4b19e43a70 \
-    -DKERNEL_ENABLE_BOOT_IMAGE="$final" -DKERNEL_ENABLE_FINAL_MODULES="$modules" -DKERNEL_MODULE_BTF_JOBS="$N_BTF_JOBS" > "/evidence/configure-$stage.log" 2>&1 || { cat "/evidence/configure-$stage.log" >&2; fail 'Final module graph configuration failed.'; }
+    "${stage_bindings[@]}" > "/evidence/configure-$stage.log" 2>&1 || { cat "/evidence/configure-$stage.log" >&2; fail 'Final module graph configuration failed.'; }
     cat "/evidence/configure-$stage.log"
+    # Fail at the configuration boundary rather than after a completed build.
+    # Do not suppress or filter out unused-CLI or other configuration warnings.
+    if grep -inE '(^|[[:space:]])(warning:|error:|fatal error:)|^CMake (Deprecation )?(Warning|Error)' "/evidence/configure-$stage.log" > "/evidence/configure-$stage.diagnostics"; then
+        cat "/evidence/configure-$stage.diagnostics" >&2
+        fail "Unreconciled configuration diagnostic: $stage"
+    else
+        [[ $? == 1 ]] || fail "Configuration diagnostic examination failed: $stage"
+    fi
     if ((${#completed[@]})); then
         ninja -C /work/build -n "${completed[@]}" > "/evidence/preserved-$stage.log"
         grep -Fxq 'ninja: no work to do.' "/evidence/preserved-$stage.log" || fail 'Completed production would rebuild after graph extension.'
@@ -145,7 +174,7 @@ produce final-elf 5 kernel_independent_final_elf
 produce boot-image 36 kernel_independent_boot_image
 configure_stage modules ON ON ON ON
 produce metadata-objects 5860 kernel_independent_module_objects
-produce unsigned-modules 5859 kernel_independent_modules
+produce unsigned-modules 5860 kernel_independent_modules
 find -P . -type f -name '*.ko' -printf '%P\n' | sort > /evidence/actual-modules.txt
 [[ $(wc -l < /evidence/actual-modules.txt) == 5859 ]] || fail 'Unexpected module inventory.'
 find -P . -type f \( -name '*.mod.o' -o -name '.module-common.o' \) -printf '%P\n' | sort > /evidence/actual-metadata-objects.txt

@@ -1,0 +1,6 @@
+dosfstools	usr/bin/mkfs.fat	4b84d55baed18ecbb47c8ebdb03e2671d5b5690df92237992a8ed18d16ece5c8	700
+mtools	usr/bin/mtools	b24e08570bfab3ac8446fa1da87a163a73168b08bd481b846f8564a435b09b15	700
+libisoburn	usr/bin/xorriso	3dab038fd129b742e69f2f731143016673e2e6a594fe7e2b3b9173b0f38579d6	700
+libisoburn	usr/lib/libisoburn.so.1.115.0	1413b280157362de74c969d8e40158149f21ad6f61a6299e2496ee5a0ab723cd	600
+libisofs	usr/lib/libisofs.so.6.94.0	4cb927a9e9e041fd39702e39ff7f92bc95ade6c942838d206629446d9ee83de0	600
+libburn	usr/lib/libburn.so.4.111.0	e5fa57a7aca4e8afe6c36fa9a3612a7e75b1e09bdf13ec63873af617910bbd5c	600

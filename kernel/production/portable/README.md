@@ -1,4 +1,6 @@
-# Portable kernel production — Increment 19 checkpoint
+# Historical portable kernel production — Increment 19 checkpoint
+
+This document records the 2026-12-20 checkpoint at source revision `02e93bf982a3664929204f3703f4214678c09a98` and its preceding accepted transport. Its stated source identities, interface, qualifications and outstanding determinations are historical. The current source workflow is documented in [Integrated production](INTEGRATED-PRODUCTION.md). `recipe-mapping.tsv` is the historical mapping to that earlier revision, not a current verification manifest. The current producer uses `contracts/distribution-layout.tsv` and the externally supplied complete source manifest. The original transport, source and private evidence remain preserved; no historical status or hash is silently rewritten.
 
 Status: owner-approved demonstrated scope, 2026-12-20. Formal project-wide
 acceptance, deployment, publication and stable-branch promotion are not established.

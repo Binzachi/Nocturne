@@ -1,11 +1,12 @@
 #!@N_HOST_BIN@/env bash
 set -euo pipefail
-[[ $# == 2 && $1 == *.ko && ( $2 == patch || $2 == no-patch ) ]] || exit 1
+[[ $# == 3 && $1 == *.ko && ( $2 == patch || $2 == no-patch ) && -f $3 && ! -L $3 && -s $3 ]] || exit 1
+base=$3
 ko=$1
 p=$ko.BTF
 rm -f -- "$p.1" "$p" "$p.base" "$ko.BTF_ids"
-@N_HOST_BIN@/pahole -J -j11 --btf_features=encode_force,var,float,enum64,decl_tag,type_tag,optimized_func,consistent_func --btf_features=layout --lang_exclude=rust --btf_base ./vmlinux "--btf_encode_detached=$p.1" "$ko"
-@N_GENERATED_ROOT@/tools/bpf/resolve_btfids/resolve_btfids --verbose --btf_base ./vmlinux --btf "$p.1" "$ko"
+@N_HOST_BIN@/pahole -J -j11 --btf_features=encode_force,var,float,enum64,decl_tag,type_tag,optimized_func,consistent_func --btf_features=layout --lang_exclude=rust --btf_base "$base" "--btf_encode_detached=$p.1" "$ko"
+@N_GENERATED_ROOT@/tools/bpf/resolve_btfids/resolve_btfids --verbose --btf_base "$base" --btf "$p.1" "$ko"
 [[ -s $p && ! -s $p.base ]] || exit 1
 @N_HOST_BIN@/objcopy --add-section ".BTF=$p" "$ko"
 if [[ $2 == patch ]]; then

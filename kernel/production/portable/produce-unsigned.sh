@@ -29,6 +29,11 @@ if [[ $mode != --verify-only ]]; then
     available=$(df -B1 --output=avail "$parent" | tail -n1 | tr -d ' '); ((available>=30*1024*1024*1024)) || fail 'Insufficient build storage headroom.'
 fi
 verify_bundle
+# This manifest is inside the verified distribution and binds the selected public input.
+mapfile -t selected_trust < "$bundle/meta/selected-trust.tsv"
+[[ ${#selected_trust[@]} == 2 && ${selected_trust[0]} =~ ^[0-9a-f]{64}$ && ${selected_trust[1]} =~ ^[0-9a-f]{64}$ ]] || fail 'Invalid selected trust contract.'
+readonly pem_hash=${selected_trust[0]} der_hash=${selected_trust[1]}
+printf '%s  %s\n' "$pem_hash" "$bundle/trust/kernel-signing-public.pem" | sha256sum --check --strict --quiet
 mkdir -m 700 -- "$run" "$run/evidence" "$run/work" "$run/work/tmp" "$run/work/home" "$run/work/build"
 exec {lock}<"$run"; flock -n "$lock" || fail 'Operation locked.'
 mem=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo); cpus=$(nproc)
@@ -38,23 +43,24 @@ printf 'parallel_jobs\t%s\nBTF_concurrent_links\t%s\n' "$jobs" "$btf_jobs" > "$r
 common=("$isolator" --unshare-all --unshare-user --unshare-net --disable-userns --cap-drop ALL --die-with-parent --new-session --clearenv
     --ro-bind "$bundle/root/usr" /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64
     --dir /opt --dir /opt/nocturne --ro-bind "$bundle/root/opt/nocturne/compiler" /opt/nocturne/compiler --ro-bind "$bundle/root/etc" /etc
-    --ro-bind "$bundle/recipe" /recipe --ro-bind "$bundle/production-driver.sh" /produce.sh --ro-bind "$bundle/trust/kernel-signing-public.pem" /public-module-certificate.pem
+    --ro-bind "$bundle/recipe" /recipe --ro-bind "$bundle/finalization" /trust-verifier --ro-bind "$bundle/production-driver.sh" /produce.sh --ro-bind "$bundle/trust/kernel-signing-public.pem" /public-module-certificate.pem
     --bind "$run/evidence" /evidence --dir /var --symlink ../tmp /var/tmp --proc /proc --dev /dev
     --setenv PATH /opt/nocturne/compiler/bin:/usr/bin:/bin --setenv HOME /work/home --setenv TMPDIR /tmp --setenv LC_ALL C --setenv TZ UTC --setenv N_JOBS "$jobs" --setenv N_BTF_JOBS "$btf_jobs")
 phase=verify
 trap 'rc=$?; printf "phase\t%s\nexit_status\t%s\n" "$phase" "$rc" > "$run/evidence/launcher-status.tsv"; exit "$rc"' EXIT
 if [[ $mode == --verify-only ]]; then
-    "${common[@]}" --bind "$run/work" /work --bind "$run/work/tmp" /tmp --chdir /work -- /bin/bash /produce.sh verify
+    "${common[@]}" --bind "$run/work" /work --bind "$run/work/tmp" /tmp --chdir /work -- /bin/bash /produce.sh verify "$pem_hash" "$der_hash"
     verify_bundle
     phase=relocated-tools-verified
     exit 0
 fi
 phase=source
 mkdir -m 700 -- "$run/source-work" "$run/source-work/tmp" "$run/source-work/home"
-"${common[@]}" --ro-bind "$pristine" /upstream --bind "$run/source-work" /work --bind "$run/source-work/tmp" /tmp --chdir /work -- /bin/bash /produce.sh source
+"${common[@]}" --ro-bind "$pristine" /upstream --bind "$run/source-work" /work --bind "$run/source-work/tmp" /tmp --chdir /work -- /bin/bash /produce.sh source "$pem_hash" "$der_hash"
 phase=build
-"${common[@]}" --ro-bind "$run/source-work/inputs" /inputs --bind "$run/work" /work --bind "$run/work/tmp" /tmp --chdir /work -- /bin/bash /produce.sh build
+"${common[@]}" --ro-bind "$run/source-work/inputs" /inputs --bind "$run/work" /work --bind "$run/work/tmp" /tmp --chdir /work -- /bin/bash /produce.sh build "$pem_hash" "$der_hash"
 cmp -- "$run/evidence/actual-modules.txt" "$bundle/finalization/modules.txt" || fail 'Produced module paths differ from recipe.'
 verify_bundle
+cp -- "$bundle/meta/selected-trust.tsv" "$run/evidence/selected-trust.tsv"
 phase=clean-unsigned-production-complete
 printf 'Retained fresh unsigned build: %s/work/build\n' "$run"

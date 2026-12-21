@@ -1,0 +1,16 @@
+dir /dev 0755 0 0
+nod /dev/console 0600 0 0 c 5 1
+dir /proc 0555 0 0
+dir /sys 0555 0 0
+dir /bin 0755 0 0
+file /init /work/build/init 0700 0 0
+file /bin/nsh /work/build/nsh 0755 0 0
+file /bin/version /work/build/version 0755 0 0
+file /bin/cat /work/build/cat 0755 0 0
+dir /lib 0755 0 0
+dir /lib/modules 0755 0 0
+dir /lib/modules/7.3.9-nocturne-r28-c23-i01 0500 0 0
+dir /lib/modules/7.3.9-nocturne-r28-c23-i01/kernel 0500 0 0
+dir /lib/modules/7.3.9-nocturne-r28-c23-i01/kernel/drivers 0500 0 0
+dir /lib/modules/7.3.9-nocturne-r28-c23-i01/kernel/drivers/block 0500 0 0
+file /lib/modules/7.3.9-nocturne-r28-c23-i01/kernel/drivers/block/loop.ko.zst /initial-module.ko.zst 0400 0 0

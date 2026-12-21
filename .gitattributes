@@ -7,3 +7,6 @@
 *.sha256 text eol=lf
 # Preserve exact original typography build-input bytes.
 /assets/typography/*.ttf -text
+
+# Preserve the verified UEFI startup script bytes (CRLF).
+/kernel/production/portable/media/startup.nsh -text

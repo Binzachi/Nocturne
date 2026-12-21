@@ -141,12 +141,35 @@ add_custom_command(OUTPUT "${out}/nsh-pipeline-abi.o"
     DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/contract/nsh-pipeline-abi.c" "${source}/nsh-pipeline.h" "${source}/abi.h"
         "${export_root}/linux/wait.h" ${exported_headers} "${N_CC}" "${N_CC_DIR}/cc1" "${N_AS}"
     DEPFILE "${out}/nsh-pipeline-abi.d" VERBATIM COMMENT "Verify native pipeline ABI")
+foreach(required IN ITEMS N_MODULE_FILE N_RELEASE)
+    if(NOT DEFINED ${required} OR "${${required}}" STREQUAL "")
+        message(FATAL_ERROR "Missing selected initial module input: ${required}")
+    endif()
+endforeach()
+if(NOT N_RELEASE MATCHES "^[A-Za-z0-9._+-]+$" OR N_RELEASE STREQUAL "." OR N_RELEASE STREQUAL ".." OR NOT IS_ABSOLUTE "${N_MODULE_FILE}" OR NOT EXISTS "${N_MODULE_FILE}" OR IS_DIRECTORY "${N_MODULE_FILE}")
+    message(FATAL_ERROR "Invalid selected initial module input")
+endif()
+set(module_dir "/lib/modules/${N_RELEASE}/kernel/drivers/block")
+set(module_uapi "${N_KERNEL_SOURCE}/include/uapi/linux/module.h")
+set(module_syscalls "${N_KERNEL_BUILD}/arch/x86/include/generated/uapi/asm/unistd_64.h")
+file(GENERATE OUTPUT "${out}/initial-module.h" CONTENT
+"#define N_INITIAL_MODULE_PATH \"${module_dir}/loop.ko.zst\"\n#define N_INITIAL_MODULE_NAME \"loop\"\n")
+add_custom_command(OUTPUT "${out}/module-abi-check.o"
+    COMMAND "${N_CC}" ${tool_args} ${language} -D__EXPORTED_HEADERS__ "-I${source}"
+        -iquote "${N_KERNEL_BUILD}/arch/x86/include/generated/uapi/asm" -iquote "${N_KERNEL_SOURCE}/include/uapi/linux"
+        -isystem "${export_root}" -Wall -Wextra -Werror
+        -MD -MF "${out}/module-abi-check.d" -MT "${out}/module-abi-check.o"
+        -c "${CMAKE_CURRENT_SOURCE_DIR}/contract/module-abi-check.c" -o "${out}/module-abi-check.o"
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/contract/module-abi-check.c" "${source}/module-abi.h" "${source}/abi.h"
+        "${module_uapi}" "${module_syscalls}" ${exported_headers} "${N_CC}" "${N_CC_DIR}/cc1" "${N_AS}"
+    DEPFILE "${out}/module-abi-check.d" VERBATIM COMMENT "Verify compressed module-load ABI")
 foreach(unit IN ITEMS runtime init nsh version cat)
     set(unit_args)
     set(unit_deps)
     if(unit STREQUAL "init")
         set(unit_args "-I${out}")
-        set(unit_deps "${out}/console-bitmap.h" "${out}/console-font-abi.o" "${source}/console-font.h")
+        set(unit_deps "${out}/console-bitmap.h" "${out}/console-font-abi.o" "${source}/console-font.h"
+            "${source}/module-abi.h" "${out}/initial-module.h" "${out}/module-abi-check.o")
     elseif(unit STREQUAL "nsh")
         set(unit_deps "${out}/nsh-terminal-abi.o" "${source}/nsh-terminal.h" "${out}/nsh-view-abi.o" "${source}/nsh-view.h" "${out}/nsh-pipeline-abi.o" "${source}/nsh-pipeline.h")
     endif()
@@ -174,11 +197,18 @@ file /init ${out}/init 0700 0 0
 file /bin/nsh ${out}/nsh 0755 0 0
 file /bin/version ${out}/version 0755 0 0
 file /bin/cat ${out}/cat 0755 0 0
+dir /lib 0755 0 0
+dir /lib/modules 0755 0 0
+dir /lib/modules/${N_RELEASE} 0500 0 0
+dir /lib/modules/${N_RELEASE}/kernel 0500 0 0
+dir /lib/modules/${N_RELEASE}/kernel/drivers 0500 0 0
+dir ${module_dir} 0500 0 0
+file ${module_dir}/loop.ko.zst ${N_MODULE_FILE} 0400 0 0
 ")
 add_custom_command(OUTPUT "${out}/initramfs.cpio.zst"
     COMMAND /usr/bin/bash -e -o pipefail -c
         [=[ "$1" -t 0 "$2" | "$3" -q -T1 -19 -c > "$4.tmp"; mv -T -- "$4.tmp" "$4" ]=]
         nocturne-initramfs "${N_CPIO}" "${out}/initramfs.list" "${N_ZSTD}" "${out}/initramfs.cpio.zst"
-    DEPENDS "${out}/init" "${out}/nsh" "${out}/version" "${out}/cat" "${out}/initramfs.list" "${N_CPIO}" "${N_ZSTD}"
+    DEPENDS "${out}/init" "${out}/nsh" "${out}/version" "${out}/cat" "${out}/initramfs.list" "${N_CPIO}" "${N_ZSTD}" "${N_MODULE_FILE}"
     VERBATIM COMMENT "Package original userspace as a root-owned newc initial filesystem")
 add_custom_target(initial_userspace ALL DEPENDS "${out}/initramfs.cpio.zst")

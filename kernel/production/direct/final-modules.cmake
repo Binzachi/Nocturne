@@ -23,7 +23,7 @@ if(NOT KERNEL_PAHOLE STREQUAL "${N_HOST_BIN}/pahole")
     message(FATAL_ERROR "Module and final kernel BTF encoder bindings disagree")
 endif()
 nocturne_premodpost_wrapper("i09-module-btf.sh"
-    "17e3179aff5f4043d077cee97adc4fed02a776857327c5930ef6162e724fbf23")
+    "e71793f0f5c4d72064928e4a5dd1715d616f7fe387ab1321756b11941c6864e9")
 nocturne_read_direct_template("integration-i09.cmake.in"
     "af6832ef860cbf2d63f4570566d86f5b1db3d908cd47e15ed6b7250db1d0ccd2" module_rules)
 # Select only the exact contiguous module profile and module rule groups.
@@ -56,6 +56,24 @@ string(REPLACE [=[${frozen_inputs}]=]
     [=[${frozen_inputs} nocturne_direct_generated_ready]=] cc_rules "${cc_rules}")
 string(REPLACE [=[${frozen_inputs}]=]
     [=[${frozen_inputs} "${N_HOST_BIN}/bash" "${N_HOST_BIN}/rm"]=] link_rules "${link_rules}")
+# The actual BTF consumers use a separately produced base-BTF input, rather
+# than depending on unrelated bytes of the entire final kernel ELF.
+set(nocturne_stable_input_script "${CMAKE_CURRENT_LIST_DIR}/stable-input.cmake")
+set(module_base_btf "${N_DIRECT_BUILD}/module-base.BTF")
+add_custom_command(OUTPUT "${module_base_btf}"
+    COMMAND "${CMAKE_COMMAND}" -DN_OPERATION=base-btf "-DN_TOOL=${N_HOST_BIN}/objcopy"
+        "-DN_BUILD=${N_DIRECT_BUILD}" "-DN_INPUT=${N_DIRECT_BUILD}/vmlinux"
+        "-DN_OUTPUT=${module_base_btf}" -P "${nocturne_stable_input_script}"
+    DEPENDS "${N_DIRECT_BUILD}/vmlinux" "${N_HOST_BIN}/objcopy" "${nocturne_stable_input_script}"
+    WORKING_DIRECTORY "${N_DIRECT_BUILD}" COMMENT "Publish current base BTF only if changed" VERBATIM)
+string(REGEX MATCHALL [=["@N_DIRECT_BUILD@/vmlinux"]=] base_edges "${link_rules}")
+list(LENGTH base_edges base_edge_count)
+if(NOT base_edge_count EQUAL 5859)
+    message(FATAL_ERROR "Unexpected whole-kernel module BTF dependency inventory")
+endif()
+string(REPLACE [=["@N_DIRECT_BUILD@/vmlinux"]=] [=["@N_DIRECT_BUILD@/module-base.BTF"]=] link_rules "${link_rules}")
+string(REPLACE [=["no-patch"]=] [=["no-patch" "@N_DIRECT_BUILD@/module-base.BTF"]=] link_rules "${link_rules}")
+string(REPLACE [=["patch"]=] [=["patch" "@N_DIRECT_BUILD@/module-base.BTF"]=] link_rules "${link_rules}")
 # Each retained module BTF operation uses eleven encoder workers. Bound the
 # number of concurrent links separately rather than multiplying CPU demand.
 string(REPLACE [=[    COMMENT "I09 MODULE]=]
