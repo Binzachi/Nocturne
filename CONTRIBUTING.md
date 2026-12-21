@@ -1,6 +1,6 @@
 # Contributing to Nocturne Linux
 
-Nocturne is currently a private, owner-directed development project. Public contribution intake and maintainer access are not yet authorized. This document establishes the contribution requirements for future authorized work, not an invitation to access private sources or submit changes now.
+Nocturne is an owner-directed development project. External contribution intake and maintainer access are not currently authorized. This policy describes the process for future authorized work. It does not restrict lawful use, modification, or redistribution under the applicable licenses. Source visibility and repository access do not confer authority to change the official project.
 
 ## Engineering and scope
 

@@ -2,13 +2,13 @@
 
 ## Current status
 
-Nocturne Linux is in private development. There is no declared publicly supported release, verified public vulnerability intake service, or published support window. Do not interpret an early boot checkpoint as a security acceptance determination.
+Nocturne Linux is in early development. There is no declared publicly supported release or published support window. Do not interpret an early boot checkpoint or source visibility as a security acceptance determination.
 
 ## Reporting
 
-Use only an existing, owner-authorized private communication channel during private development. Do not post exploitable details, credentials, private signing material, user data or machine-specific evidence in public issues or commits. Include the affected version or commit, relevant configuration, minimal safe reproduction, observed impact, and the exact evidence necessary to investigate. Never test against systems without authorization.
+Use GitHub private vulnerability reporting through the repository Security tab once the feature is enabled and available. Do not submit vulnerability details publicly. If the private reporting feature is not available, withhold sensitive details and request an owner-authorized private reporting route using a non-sensitive message. During private development, use only an existing owner-authorized private channel. Include the affected version or commit, relevant configuration, minimal safe reproduction, observed impact, and exact evidence necessary to investigate. Do not include credentials, private signing material, user data or machine-specific private evidence in public issues or commits. Never test against systems without authorization.
 
-Before public access or product distribution, the owner must establish and verify a private reporting route, document its supported scope, publish the actual contact or service, and establish triage, remediation, coordinated disclosure, release/advisory and maintenance procedures. No response deadline or unsupported guarantee is established by this document.
+The project owner must establish and verify the actual private reporting route and its scope as part of the public-source transition. GitHub private vulnerability reporting is the selected intake mechanism for public source; this document does not claim that it is already enabled. The owner will triage reports privately, reconcile affected source identities and findings, authorize necessary corrections and verification, coordinate disclosure with reporters, and authorize any advisory or release separately. No response deadline or unsupported support guarantee is established. Complete release-specific remediation, advisory, update and maintenance requirements remain binding.
 
 ## Engineering and disclosure
 

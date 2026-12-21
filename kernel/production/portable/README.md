@@ -165,5 +165,7 @@ functional equivalence, actual loop-device I/O, additional negative signature
 cases, EFI Secure Boot, persistent storage and broader hardware/runtime
 qualification remain open. The historical external-tool construction warnings
 and all other unclosed engineering requirements remain subject to disposition.
-The project remains private; no new publication, persistent installation,
-branch promotion or formal project acceptance is authorized by this record.
+The retained transport archive and private operational evidence remain private.
+Source visibility is a separate owner decision. No transport distribution,
+persistent installation, branch promotion or formal project acceptance is
+authorized by this record.

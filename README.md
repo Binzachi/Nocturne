@@ -6,6 +6,8 @@ Nocturne Linux is an independently developed Linux distribution founded and main
 
 Nocturne is an owner-directed operating-system project built from a maintained Linux kernel foundation and original native systems. Its direction is a coherent, modern, low-light operating environment for gaming, development and general computing, with security, resource discipline, usability and complete engineering verification as mandatory requirements.
 
+**Development-stage source.** No supported operating-system release, installation image or production acceptance is established.
+
 ## Development foundation
 
 The current kernel is derived from Linux 7.3.9, using the established C23 migration and CMake/Ninja production methodology. The canonical kernel and 5,859 module artifacts have been compiled, the modules signed and cryptographically verified, and the kernel booted through native UEFI in the permanent validation VM.
@@ -28,7 +30,7 @@ No existing distribution userspace, desktop or service manager is the architectu
 
 ## Development and governance
 
-`main` is reserved for owner-approved stable development checkpoints. `development` is the integrated branch for active work across all systems. A checkpoint is not a production release or proof of comprehensive compliance.
+`main` is reserved for owner-approved stable development checkpoints. [`development`](https://github.com/Binzachi/Nocturne/tree/development) is the integrated branch for active work across all systems. A checkpoint is not a production release or proof of comprehensive compliance. The signed Increment 19 checkpoint `fbff721c9226b0b3a052f4191384114dca68902e` records the demonstrated portable kernel-production milestone; the current branch may contain later documentation or engineering changes.
 
 ## Building from source
 
@@ -36,8 +38,8 @@ The tracked [kernel foundation](kernel/README.md) contains the exact current con
 
 Independent source production is a project requirement. The intended supported build begins with verified upstream source, the selected Nocturne revision and its documented, identity-verified production toolchain; it must generate its own required intermediates and permit independent user-controlled signing. Neither this project nor its eventual users should need the owner's historical workspace or compiled outputs.
 
-## Release readiness
+## Development status and licensing
 
-Nocturne is being developed for eventual public availability as an original Linux distribution maintained by the project. Public-ready source organization, independent production, corresponding source and applicable licenses, signed distribution and update integrity, installation/recovery, support, security response and accurate documentation are development requirements from the start. The repository remains private pending explicit owner authorization. No public release, installation support claim or release date is established here. The owner-approved [licensing architecture](docs/LICENSING.md) selects GPL-2.0-only for original software, CC BY-SA 4.0 for public documentation and OFL-1.1 for original standalone fonts, with upstream license boundaries and separate [branding governance](TRADEMARKS.md). File-specific provenance and rights reconciliation remains outstanding. The [requirements register](docs/REQUIREMENTS.md#release-and-continuation-gates) defines the acceptance boundary.
+Nocturne is an owner-directed development project. Source visibility is separate from a supported product release and does not establish independent public build availability, comprehensive runtime verification or installation readiness. The owner has authorized GPL-2.0-only for original software and tooling, CC BY-SA 4.0 for original documentation, and OFL-1.1 for the identified original font, to the extent of rights held. See [license texts and scope](LICENSES/README.md), [source provenance](docs/LICENSING.md) and [branding governance](TRADEMARKS.md). Upstream and dependency-specific terms are preserved; the remaining rights, provenance, corresponding-source and release requirements are not declared complete. The [requirements register](docs/REQUIREMENTS.md#release-and-continuation-gates) defines the engineering acceptance boundary. No public binary release, support window or release date has been established.
 
-Read [AGENTS.md](AGENTS.md) before project work, [Continuation](docs/CONTINUATION.md) for the exact current milestone and outstanding work, and [Requirements and design](docs/REQUIREMENTS.md) for the detailed register. Generated objects, private keys, host configuration, VM state, local operational evidence and retired implementations are excluded from tracked source. Read [Contributing](CONTRIBUTING.md) for the approved contribution process and [Security](SECURITY.md) for the security-reporting requirements. Private repository access does not authorize disclosure, publication or contribution. License permissions already applicable to upstream material are not restricted by project governance. Preserve all applicable upstream notices and license terms.
+Read [AGENTS.md](AGENTS.md) before project work, [Continuation](docs/CONTINUATION.md) for the exact current milestone and outstanding work, and [Requirements and design](docs/REQUIREMENTS.md) for the detailed register. Generated objects, private keys, host configuration, VM state, local operational evidence and retired implementations are excluded from tracked source. Read [Contributing](CONTRIBUTING.md) for the approved contribution process and [Security](SECURITY.md) for the security-reporting requirements. The licenses grant their respective copyright permissions. Official project contribution, maintainer access, disclosure of private operational material and product release remain separately controlled. License permissions are not restricted by project governance. Preserve all applicable upstream notices and license terms.
