@@ -45,3 +45,35 @@ OVMF_VARS*.fd
 *.swo
 id_rsa
 id_ed25519
+
+# Exact maintained upstream source directories otherwise excluded by project rules.
+!/kernel/source/tools/build/
+
+# Exact maintained upstream source files otherwise excluded by project rules.
+!/kernel/source/tools/perf/tests/pe-file.exe
+!/kernel/source/tools/testing/kunit/test_data/test_config_printk_time.log
+!/kernel/source/tools/testing/kunit/test_data/test_insufficient_memory.log
+!/kernel/source/tools/testing/kunit/test_data/test_interrupted_tap_output.log
+!/kernel/source/tools/testing/kunit/test_data/test_is_test_passed-all_passed.log
+!/kernel/source/tools/testing/kunit/test_data/test_is_test_passed-all_passed_nested.log
+!/kernel/source/tools/testing/kunit/test_data/test_is_test_passed-failure-nested.log
+!/kernel/source/tools/testing/kunit/test_data/test_is_test_passed-failure.log
+!/kernel/source/tools/testing/kunit/test_data/test_is_test_passed-kselftest.log
+!/kernel/source/tools/testing/kunit/test_data/test_is_test_passed-missing_plan.log
+!/kernel/source/tools/testing/kunit/test_data/test_is_test_passed-no_tests_no_plan.log
+!/kernel/source/tools/testing/kunit/test_data/test_is_test_passed-no_tests_run_no_header.log
+!/kernel/source/tools/testing/kunit/test_data/test_is_test_passed-no_tests_run_with_header.log
+!/kernel/source/tools/testing/kunit/test_data/test_kernel_panic_interrupt.log
+!/kernel/source/tools/testing/kunit/test_data/test_multiple_prefixes.log
+!/kernel/source/tools/testing/kunit/test_data/test_output_isolated_correctly.log
+!/kernel/source/tools/testing/kunit/test_data/test_output_with_prefix_isolated_correctly.log
+!/kernel/source/tools/testing/kunit/test_data/test_parse_attributes.log
+!/kernel/source/tools/testing/kunit/test_data/test_parse_ktap_output.log
+!/kernel/source/tools/testing/kunit/test_data/test_parse_subtest_header.log
+!/kernel/source/tools/testing/kunit/test_data/test_pound_no_prefix.log
+!/kernel/source/tools/testing/kunit/test_data/test_pound_sign.log
+!/kernel/source/tools/testing/kunit/test_data/test_skip_all_tests.log
+!/kernel/source/tools/testing/kunit/test_data/test_skip_tests.log
+!/kernel/source/tools/testing/kunit/test_data/test_strip_hyphen.log
+!/kernel/source/tools/testing/selftests/net/ovpn/data64.key
+!/kernel/source/tools/testing/selftests/sgx/sign_key.pem

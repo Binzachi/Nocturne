@@ -1,7 +1,7 @@
 # Integrated Nocturne production
 
-Development checkpoint, 2026-12-21. This is the current proposed integrated
-source interface, not a supported product release, installer, or complete
+Historical development checkpoint, 2026-12-21. This records the demonstrated integrated
+source interface and production results, not a supported product release, installer, or complete
 engineering acceptance. The owner-authorized local source integration preserves
 the earlier canonical native kernel, sealed transport, approved font and
 historical evidence. Separate authorization is required for staging, signing a
@@ -118,7 +118,7 @@ required for production or distributed with source:
 | Independent trust positive observation | `8f19e62458e3e4c069c32467570d8455722aef238bd9c960975d277dad43c770` |
 | Independent trust wrong-certificate observation | `cf39e58445f0e54a060fdeb4d355f35bba61991d0ccf10e5762fa4393586261d` |
 
-## Explicit independent inputs
+## Historical clean-production inputs
 
 - Verified source snapshot and its externally supplied complete SHA-256 manifest.
   Use the exact authorized revision, with all tracked source files and no `.git`,
@@ -160,7 +160,7 @@ required for production or distributed with source:
   upstream build system; original Nocturne implementation remains C23 and the
   kernel/userspace graph remains CMake/Ninja.
 
-## Source and build interface
+## Historical source and build interface
 
 After a specific source revision is authorized and available, verify its
 identity and signature using independently trusted verification material. A

@@ -1,0 +1,98 @@
+{
+  "33": {
+    "source_id": "E10/U+0021",
+    "reason": "Proportional 11-pixel light-hinted FreeType diagnostic: no half-opacity samples. Preserve stroke centers and widen narrow rectangular strokes to 1.65 reference units; retain square dot geometry. Desktop-only candidate.",
+    "contours": [
+      [
+        [
+          13005,
+          52122
+        ],
+        [
+          13005,
+          45363
+        ],
+        [
+          19763,
+          45363
+        ],
+        [
+          19763,
+          52122
+        ]
+      ],
+      [
+        [
+          19763,
+          10240
+        ],
+        [
+          19763,
+          37274
+        ],
+        [
+          13005,
+          37274
+        ],
+        [
+          13005,
+          10240
+        ]
+      ]
+    ],
+    "bounds": [
+      3.175048828125,
+      2.5,
+      4.824951171875,
+      12.72509765625
+    ]
+  },
+  "34": {
+    "source_id": "E10/U+0022",
+    "reason": "Proportional 11-pixel light-hinted FreeType diagnostic: no half-opacity samples. Preserve stroke centers and widen narrow rectangular strokes to 1.65 reference units; retain square dot geometry. Desktop-only candidate.",
+    "contours": [
+      [
+        [
+          7066,
+          10240
+        ],
+        [
+          13824,
+          10240
+        ],
+        [
+          13824,
+          21504
+        ],
+        [
+          7066,
+          21504
+        ]
+      ],
+      [
+        [
+          18944,
+          10240
+        ],
+        [
+          25702,
+          10240
+        ],
+        [
+          25702,
+          21504
+        ],
+        [
+          18944,
+          21504
+        ]
+      ]
+    ],
+    "bounds": [
+      1.72509765625,
+      2.5,
+      6.27490234375,
+      5.25
+    ]
+  }
+}

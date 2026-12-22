@@ -1,8 +1,8 @@
-# Licensing and source provenance
+# Nocturne Vox — licensing and source provenance
 
 ## Approved licensing architecture
 
-The project owner has approved the following licensing model and authorized the grant for original Nocturne material to the extent that he holds the applicable rights. The [license scope notice](../LICENSES/README.md) records the grant and identifies the retained historical revisions. This does not represent that every existing file is rights-cleared, assign copyright, claim trademark registration, grant rights in third-party material, or itself authorize a repository visibility change.
+The Nocturne Vox name replaces the former product name without changing the existing copyright ownership, license grants or third-party obligations. The project owner has approved the following licensing model and authorized the grant for original Nocturne material to the extent that he holds the applicable rights. The [license scope notice](../LICENSES/README.md) records the grant and identifies the retained historical revisions. This does not represent that every existing file is rights-cleared, assign copyright, claim trademark registration, grant rights in third-party material, or itself authorize a repository visibility change.
 
 | Material | License or policy |
 | --- | --- |
@@ -25,7 +25,7 @@ For Nocturne Hybrid and Hybrid Mono, preserve the exact approved design and deri
 
 ## Distribution and independent reproduction
 
-Every official release requires complete license and notice accounting, compatibility analysis of combined and separately distributed works, source provenance, an accurate software bill of materials, and the applicable corresponding source including necessary build/installation scripts, exact kernel configuration, ordered transformations and declared production inputs. Provide recipients the source access and license notices required by each applicable license. Select the exact legally compliant release delivery mechanism before distributing any binary. Independent reproduction is a separate mandatory engineering requirement: users must not need our workspace, earlier build outputs, reference intermediates or signing secrets. Provide obtainable, identity-verified tools, their necessary construction inputs and obligations, clean-input producers, independently verified instructions and integrity evidence. Distinguish user signing from official signing without weakening artifact verification.
+Every official release requires complete license and notice accounting, compatibility analysis of combined and separately distributed works, source provenance, an accurate software bill of materials, and the applicable corresponding source including necessary build/installation scripts, exact kernel configuration, ordered transformations and declared production inputs. Provide recipients the source access and license notices required by each applicable license. Select the exact legally compliant release delivery mechanism before distributing any binary. Independent reproduction is a separate mandatory engineering requirement: users must not need our workspace, earlier build outputs, reference intermediates or signing secrets. Make the exact existing verified portable production environment obtainable, with its documented provenance, applicable source and notice obligations, clean-input producers, independently verified instructions and integrity evidence. Corresponding-source access does not require rebuilding external tools. Determine the precise remaining delivery and redistribution requirements against the complete current repository state. Distinguish user signing from official signing without weakening artifact verification.
 
 ## Contributions and official releases
 

@@ -1,4 +1,4 @@
-# Contributing to Nocturne Linux
+# Contributing to Nocturne Vox
 
 Nocturne is an owner-directed development project. External contribution intake and maintainer access are not currently authorized. This policy describes the process for future authorized work. It does not restrict lawful use, modification, or redistribution under the applicable licenses. Source visibility and repository access do not confer authority to change the official project.
 

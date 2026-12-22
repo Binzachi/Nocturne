@@ -1,45 +1,50 @@
-# Nocturne Linux
+# Nocturne Vox
+
+**Voice of the Night**
+
+An independently developed Linux-based operating system.
 
 **Founder and Project Lead:** Justin Andrews (Binzachi)
 
-Nocturne Linux is an independently developed Linux distribution founded and maintained under the direction of Justin Andrews.
+Nocturne Vox (Nocturne) is founded and maintained under the direction of Justin Andrews. It is built from the maintained Linux kernel upward, with original native C23 systems and the established CMake/Ninja production methodology. Its direction is a coherent, modern, low-light environment for gaming, development and general computing. Security, resource discipline, usability and complete engineering verification are mandatory.
 
-Nocturne is an owner-directed operating-system project built from a maintained Linux kernel foundation and original native systems. Its direction is a coherent, modern, low-light operating environment for gaming, development and general computing, with security, resource discipline, usability and complete engineering verification as mandatory requirements.
+**Development-stage source.** No supported operating-system release, persistent installation or formal product acceptance is established.
 
-**Development-stage source.** No supported operating-system release, installation image or production acceptance is established.
+## Current standing
 
-## Development foundation
+The maintained Linux 7.3.9 kernel (`7.3.9-nocturne-r28-c23-i01`) and all 5,859 modules were produced using the existing verified portable production environment. Modules were signed and cryptographically verified. The reproduced kernel, original early userspace, console bitmap and optical medium were produced and actual UEFI execution was observed in the permanent validation VM before the signed synchronized checkpoint `355bc29799e75abaf28c5f7d242d001a0a1d1069`. A matching independently signed `loop` module loaded under signature enforcement; a separately observed wrong-certificate case was rejected. The historical integrated run and subsequent configuration-only correction remain accurately distinguished in the [production record](kernel/production/portable/INTEGRATED-PRODUCTION.md).
 
-The current kernel is derived from Linux 7.3.9, using the established C23 migration and CMake/Ninja production methodology. The canonical kernel and 5,859 module artifacts have been compiled, the modules signed and cryptographically verified, and the kernel booted through native UEFI in the permanent validation VM.
+| System | Current standing |
+| --- | --- |
+| Maintained kernel | Complete maintained target source, exact configuration and established production definitions |
+| Native runtime and init | Freestanding C23 early userspace and PID 1 |
+| nsh | Interactive console: editing, history, completion, help, viewing, quoting and bounded streaming pipelines |
+| Native utilities | `version`, `cat` and established shell built-ins |
+| Typography | Nocturne Hybrid and Nocturne Hybrid Mono; implemented 12×24 Hybrid Mono console derivative, 207 mapped code points |
+| VesperBoot | Retained original corrective source and CMake/Ninja recipe; current-form compilation and runtime verification outstanding |
+| Cairn | Native recovery contract; native integration outstanding |
+| Noche and BortleWM | Planned original systems; not implemented |
 
-Original C23 initialization, a freestanding runtime, native utilities and `nsh` now run interactively on the maintained kernel. The current environment includes original console typography, semantic color presentation, command editing, history, completion, contextual help, file viewing, quoting and streaming pipelines. Integrated clean production on 2026-12-21 also reconstructed the complete production toolchain, produced the kernel and all 5,859 modules with an independent validation signing identity, reproduced the native userspace and console bitmap, and booted the resulting optical medium. Actual signature enforcement accepted a matching independently signed `loop` module and rejected a module signed by the previous identity in separate controlled observations. Persistent installation, broader module functionality, separate-host portability and full operating-system functionality are not established.
+There is no implemented graphical desktop or native graphical userspace. Graphical artwork, audio, pointers, icons, themes and integrations created for the existing external workstation are not current Nocturne Vox product assets. Their original records remain private. The existing emblem direction, typography, colors, visual identity and established component names are retained. Future system requirements remain in the [requirements register](docs/REQUIREMENTS.md), not represented as current functionality.
 
-## Systems
+## Source and production
 
-| System | Responsibility | Current state |
-| --- | --- | --- |
-| Maintained kernel | Kernel and device foundation | Functional canonical development checkpoint |
-| Native runtime and initialization | Executable startup, system interfaces and PID 1 | Functional early userspace |
-| nsh | Native command interpreter | Interactive development checkpoint |
-| VesperBoot | UEFI boot manager | Corrective source candidate; verification outstanding |
-| Cairn | Local recovery | Incomplete; native integration outstanding |
-| Noche | Terminal presentation and sessions | Planned original system |
-| BortleWM | Graphical workspace | Planned original system |
+| Location | Contents |
+| --- | --- |
+| [`kernel/source/`](kernel/source/) | Complete directly browsable maintained Linux target source |
+| [`kernel/patches/`](kernel/patches/) | Consolidated exact-upstream diff and established ordered target, hosted and Kconfig transformations |
+| [`kernel/configuration/`](kernel/configuration/) | Exact kernel configuration and established configuration differences |
+| [`kernel/production/`](kernel/production/) | Established CMake/Ninja production and signing definitions |
+| [`userspace/`](userspace/) | Original native implementation and headers |
+| [`vesperboot/`](vesperboot/) | Original retained boot-manager source |
+| [`cairn/`](cairn/) | Native recovery contract |
+| [`assets/typography/`](assets/typography/) | Exact implemented typography input and selected editable source |
+| [`docs/`](docs/) | Authoritative documentation |
 
-No existing distribution userspace, desktop or service manager is the architectural basis of Nocturne. The maintained kernel and necessary build inputs have distinct provenance; original Nocturne systems remain original.
+See [Build](docs/BUILD.md) and the [maintained kernel contract](kernel/README.md). The exact existing verified portable toolchain used for production before the synchronized checkpoint is the authoritative environment. No replacement toolchain or reconstruction is required. Independent GitHub delivery and applicable redistribution requirements are to be established against this accurate repository representation; the production resource is not represented as already downloadable. The historical construction record is not an instruction to reconstruct external tools merely to obtain Nocturne.
 
-## Development and governance
+## Governance and licensing
 
-`main` is reserved for owner-approved stable development checkpoints. [`development`](https://github.com/Binzachi/Nocturne/tree/development) is the integrated branch for active work across all systems. A checkpoint is not a production release or proof of comprehensive compliance. The signed Increment 19 checkpoint `fbff721c9226b0b3a052f4191384114dca68902e` records the demonstrated portable kernel-production milestone; the current branch may contain later documentation or engineering changes.
+`main` is the owner-approved stable development checkpoint; `development` is the integrated active-development branch. Signed history, DCO certification and separate owner authorization for source application, staging, signing, committing, pushing, promotion, publication and visibility remain binding. A checkpoint is not product acceptance.
 
-## Building from source
-
-The tracked [kernel foundation](kernel/README.md) contains the exact configuration, maintained-source identity, ordered source transformations and production recipe. The [integrated production workflow](kernel/production/portable/INTEGRATED-PRODUCTION.md) connects authenticated external package inputs, independent compiler construction, configured C23 kernel production, generalized module signing, native userspace, the console bitmap and UEFI optical delivery. A full raw-input production run and authentic VM execution were demonstrated on the current compatible host. The subsequent configuration-only correction reproduced all ten command inventories and the final Ninja graph exactly; the corrected full dispatcher has not been run again. The [Increment 19 transport record](kernel/production/portable/README.md) is retained as historical provenance, not the current source interface. The [direct production recipe](kernel/production/direct/README.md) explains the retained templates and their integrated consumers.
-
-Independent source production is a project requirement. The integrated procedure takes the selected verified source snapshot, explicit external archive and signature locations, public package-verification material, exact upstream source and an independently controlled signing identity. No prior compiled kernel, installed host compiler, historical build directory or original signing key is a required input. The demonstrated run used retained authenticated raw archives and the existing approved outline-font input. Independent external acquisition, separate-host qualification, scalable typography generation, broader validation, source/notice obligations and formal acceptance remain outstanding. The integrated source is not yet an independently qualified public build distribution or installer.
-
-## Development status and licensing
-
-Nocturne is an owner-directed development project. Source visibility is separate from a supported product release and does not establish independent public build availability, comprehensive runtime verification or installation readiness. The owner has authorized GPL-2.0-only for original software and tooling, CC BY-SA 4.0 for original documentation, and OFL-1.1 for the identified original font, to the extent of rights held. See [license texts and scope](LICENSES/README.md), [source provenance](docs/LICENSING.md) and [branding governance](TRADEMARKS.md). Upstream and dependency-specific terms are preserved; the remaining rights, provenance, corresponding-source and release requirements are not declared complete. The [requirements register](docs/REQUIREMENTS.md#release-and-continuation-gates) defines the engineering acceptance boundary. No public binary release, support window or release date has been established.
-
-Read [AGENTS.md](AGENTS.md) before project work, [Continuation](docs/CONTINUATION.md) for the exact current milestone and outstanding work, and [Requirements and design](docs/REQUIREMENTS.md) for the detailed register. Generated objects, private keys, host configuration, VM state, local operational evidence and retired implementations are excluded from tracked source. Read [Contributing](CONTRIBUTING.md) for the approved contribution process and [Security](SECURITY.md) for the security-reporting requirements. The licenses grant their respective copyright permissions. Official project contribution, maintainer access, disclosure of private operational material and product release remain separately controlled. License permissions are not restricted by project governance. Preserve all applicable upstream notices and license terms.
+Read [Engineering standards](AGENTS.md), [Requirements](docs/REQUIREMENTS.md), [Architecture](docs/ARCHITECTURE.md), [Continuation](docs/CONTINUATION.md), [Contributing](CONTRIBUTING.md), [Security](SECURITY.md), [Licensing](docs/LICENSING.md) and [Branding](TRADEMARKS.md). Original software and tooling are GPL-2.0-only, original public documentation CC-BY-SA-4.0, and original standalone typography OFL-1.1 within the approved rights scope. Maintained Linux and external tools retain their own applicable terms and attribution. See [License scope](LICENSES/README.md). This does not establish redistribution clearance, formal release acceptance or publication authorization.

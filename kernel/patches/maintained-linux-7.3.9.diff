@@ -1,0 +1,1609 @@
+diff --git a/Makefile b/Makefile
+index 28af20dd07c0be418b535a1b8d40fb3a10049874..034a63625adaff3e1daa683d46ecc8c380e018f6 100644
+--- a/Makefile
++++ b/Makefile
+@@ -812,15 +812,14 @@ ifdef need-config
+ include $(objtree)/include/config/auto.conf
+ endif
+ 
+-CC_FLAGS_DIALECT := -std=gnu11
++CC_FLAGS_DIALECT := -std=c23
++# GCC enables the selected x86 named address spaces through -fasm.
++# Keep finalized C23 semantics and match the architecture capability probe.
++ifdef CONFIG_CC_HAS_NAMED_AS
++CC_FLAGS_DIALECT += -fasm
++endif
+ # Allow including a tagged struct or union anonymously in another struct/union.
+ CC_FLAGS_DIALECT += $(CONFIG_CC_MS_EXTENSIONS)
+-# Clang enables warnings about GNU and Microsoft extensions by default, disable
+-# them because this is expected with the above options.
+-ifdef CONFIG_CC_IS_CLANG
+-CC_FLAGS_DIALECT += -Wno-gnu
+-CC_FLAGS_DIALECT += -Wno-microsoft-anon-tag
+-endif
+ export CC_FLAGS_DIALECT
+ KBUILD_CFLAGS += $(CC_FLAGS_DIALECT)
+ 
+diff --git a/arch/x86/Kconfig b/arch/x86/Kconfig
+index 657107f97a20db5db9d4ec7c9eb6f09d520e4f59..563afd03da63ea865c984c05f81449c8b17289cf 100644
+--- a/arch/x86/Kconfig
++++ b/arch/x86/Kconfig
+@@ -2333,7 +2333,7 @@ config X86_BUS_LOCK_DETECT
+ endmenu
+ 
+ config CC_HAS_NAMED_AS
+-	def_bool $(success,echo 'int __seg_fs fs; int __seg_gs gs;' | $(CC) -x c - -S -o /dev/null)
++	def_bool $(success,echo 'int __seg_fs fs; int __seg_gs gs;' | $(CC) -std=c23 -fasm -Werror -x c - -S -o /dev/null)
+ 	depends on CC_IS_GCC
+ 
+ #
+diff --git a/arch/x86/include/asm/asm.h b/arch/x86/include/asm/asm.h
+index 0e8c611bc9e2a1aa3c69dee65a935c38b56e88d5..2cbfefd219e6bd2711be279478566790f117d594 100644
+--- a/arch/x86/include/asm/asm.h
++++ b/arch/x86/include/asm/asm.h
+@@ -118,7 +118,7 @@
+ #ifndef __ASSEMBLER__
+ static __always_inline __pure void *rip_rel_ptr(void *p)
+ {
+-	asm("leaq %c1(%%rip), %0" : "=r"(p) : "i"(p));
++	__asm__("leaq %c1(%%rip), %0" : "=r"(p) : "i"(p));
+ 
+ 	return p;
+ }
+@@ -221,7 +221,7 @@ static __always_inline __pure void *rip_rel_ptr(void *p)
+  * gets set up by the containing function.  If you forget to do this, objtool
+  * may print a "call without frame pointer save/setup" warning.
+  */
+-register unsigned long current_stack_pointer asm(_ASM_SP);
++register unsigned long current_stack_pointer __asm__(_ASM_SP);
+ #define ASM_CALL_CONSTRAINT "+r" (current_stack_pointer)
+ #endif /* __ASSEMBLER__ */
+ 
+diff --git a/arch/x86/include/asm/bitops.h b/arch/x86/include/asm/bitops.h
+index c2ce213f2b9bf66960fe9ad9884b312875389db2..d4312f8ee685a87233c433749daf6e71ae13ad21 100644
+--- a/arch/x86/include/asm/bitops.h
++++ b/arch/x86/include/asm/bitops.h
+@@ -65,7 +65,7 @@ arch_set_bit(long nr, volatile unsigned long *addr)
+ static __always_inline void
+ arch___set_bit(unsigned long nr, volatile unsigned long *addr)
+ {
+-	asm volatile(__ASM_SIZE(bts) " %1,%0" : : ADDR, "Ir" (nr) : "memory");
++	__asm__ volatile(__ASM_SIZE(bts) " %1,%0" : : ADDR, "Ir" (nr) : "memory");
+ }
+ 
+ static __always_inline void
+@@ -91,7 +91,7 @@ arch_clear_bit_unlock(long nr, volatile unsigned long *addr)
+ static __always_inline void
+ arch___clear_bit(unsigned long nr, volatile unsigned long *addr)
+ {
+-	asm volatile(__ASM_SIZE(btr) " %1,%0" : : ADDR, "Ir" (nr) : "memory");
++	__asm__ volatile(__ASM_SIZE(btr) " %1,%0" : : ADDR, "Ir" (nr) : "memory");
+ }
+ 
+ static __always_inline bool arch_xor_unlock_is_negative_byte(unsigned long mask,
+@@ -114,7 +114,7 @@ arch___clear_bit_unlock(long nr, volatile unsigned long *addr)
+ static __always_inline void
+ arch___change_bit(unsigned long nr, volatile unsigned long *addr)
+ {
+-	asm volatile(__ASM_SIZE(btc) " %1,%0" : : ADDR, "Ir" (nr) : "memory");
++	__asm__ volatile(__ASM_SIZE(btc) " %1,%0" : : ADDR, "Ir" (nr) : "memory");
+ }
+ 
+ static __always_inline void
+@@ -147,7 +147,7 @@ arch___test_and_set_bit(unsigned long nr, volatile unsigned long *addr)
+ {
+ 	bool oldbit;
+ 
+-	asm(__ASM_SIZE(bts) " %2,%1"
++	__asm__(__ASM_SIZE(bts) " %2,%1"
+ 	    : "=@ccc" (oldbit)
+ 	    : ADDR, "Ir" (nr) : "memory");
+ 	return oldbit;
+@@ -172,7 +172,7 @@ arch___test_and_clear_bit(unsigned long nr, volatile unsigned long *addr)
+ {
+ 	bool oldbit;
+ 
+-	asm volatile(__ASM_SIZE(btr) " %2,%1"
++	__asm__ volatile(__ASM_SIZE(btr) " %2,%1"
+ 		     : "=@ccc" (oldbit)
+ 		     : ADDR, "Ir" (nr) : "memory");
+ 	return oldbit;
+@@ -183,7 +183,7 @@ arch___test_and_change_bit(unsigned long nr, volatile unsigned long *addr)
+ {
+ 	bool oldbit;
+ 
+-	asm volatile(__ASM_SIZE(btc) " %2,%1"
++	__asm__ volatile(__ASM_SIZE(btc) " %2,%1"
+ 		     : "=@ccc" (oldbit)
+ 		     : ADDR, "Ir" (nr) : "memory");
+ 
+@@ -206,7 +206,7 @@ static __always_inline bool constant_test_bit_acquire(long nr, const volatile un
+ {
+ 	bool oldbit;
+ 
+-	asm volatile("testb %2,%1"
++	__asm__ volatile("testb %2,%1"
+ 		     : "=@ccnz" (oldbit)
+ 		     : "m" (((unsigned char *)addr)[nr >> 3]),
+ 		       "i" (1 << (nr & 7))
+@@ -219,7 +219,7 @@ static __always_inline bool variable_test_bit(long nr, volatile const unsigned l
+ {
+ 	bool oldbit;
+ 
+-	asm volatile(__ASM_SIZE(bt) " %2,%1"
++	__asm__ volatile(__ASM_SIZE(bt) " %2,%1"
+ 		     : "=@ccc" (oldbit)
+ 		     : "m" (*(unsigned long *)addr), "Ir" (nr) : "memory");
+ 
+@@ -242,7 +242,7 @@ arch_test_bit_acquire(unsigned long nr, const volatile unsigned long *addr)
+ 
+ static __always_inline __attribute_const__ unsigned long variable__ffs(unsigned long word)
+ {
+-	asm("tzcnt %1,%0"
++	__asm__("tzcnt %1,%0"
+ 		: "=r" (word)
+ 		: ASM_INPUT_RM (word));
+ 	return word;
+@@ -286,7 +286,7 @@ static __always_inline __attribute_const__ unsigned long __fls(unsigned long wor
+ 	if (__builtin_constant_p(word))
+ 		return BITS_PER_LONG - 1 - __builtin_clzl(word);
+ 
+-	asm("bsr %1,%0"
++	__asm__("bsr %1,%0"
+ 	    : "=r" (word)
+ 	    : ASM_INPUT_RM (word));
+ 	return word;
+@@ -309,15 +309,15 @@ static __always_inline __attribute_const__ int variable_ffs(int x)
+ 	 * We cannot do this on 32 bits because at the very least some
+ 	 * 486 CPUs did not behave this way.
+ 	 */
+-	asm("bsfl %1,%0"
++	__asm__("bsfl %1,%0"
+ 	    : "=r" (r)
+ 	    : ASM_INPUT_RM (x), "0" (-1));
+ #elif defined(CONFIG_X86_CMOV)
+-	asm("bsfl %1,%0\n\t"
++	__asm__("bsfl %1,%0\n\t"
+ 	    "cmovzl %2,%0"
+ 	    : "=&r" (r) : "rm" (x), "r" (-1));
+ #else
+-	asm("bsfl %1,%0\n\t"
++	__asm__("bsfl %1,%0\n\t"
+ 	    "jnz 1f\n\t"
+ 	    "movl $-1,%0\n"
+ 	    "1:" : "=r" (r) : "rm" (x));
+@@ -366,15 +366,15 @@ static __always_inline __attribute_const__ int fls(unsigned int x)
+ 	 * We cannot do this on 32 bits because at the very least some
+ 	 * 486 CPUs did not behave this way.
+ 	 */
+-	asm("bsrl %1,%0"
++	__asm__("bsrl %1,%0"
+ 	    : "=r" (r)
+ 	    : ASM_INPUT_RM (x), "0" (-1));
+ #elif defined(CONFIG_X86_CMOV)
+-	asm("bsrl %1,%0\n\t"
++	__asm__("bsrl %1,%0\n\t"
+ 	    "cmovzl %2,%0"
+ 	    : "=&r" (r) : "rm" (x), "rm" (-1));
+ #else
+-	asm("bsrl %1,%0\n\t"
++	__asm__("bsrl %1,%0\n\t"
+ 	    "jnz 1f\n\t"
+ 	    "movl $-1,%0\n"
+ 	    "1:" : "=r" (r) : "rm" (x));
+@@ -405,7 +405,7 @@ static __always_inline __attribute_const__ int fls64(__u64 x)
+ 	 * dest reg is undefined if x==0, but their CPU architect says its
+ 	 * value is written to set it to the same as before.
+ 	 */
+-	asm("bsrq %1,%q0"
++	__asm__("bsrq %1,%q0"
+ 	    : "+r" (bitpos)
+ 	    : ASM_INPUT_RM (x));
+ 	return bitpos + 1;
+diff --git a/arch/x86/include/asm/bug.h b/arch/x86/include/asm/bug.h
+index 23ab0543826952f691d640b1529a0495f38aa86b..344bf79961d72f692986e49fc6788606670942ea 100644
+--- a/arch/x86/include/asm/bug.h
++++ b/arch/x86/include/asm/bug.h
+@@ -106,7 +106,7 @@ do {									\
+ 
+ #else
+ 
+-#define _BUG_FLAGS(cond_str, ins, flags, extra)  asm volatile(ins)
++#define _BUG_FLAGS(cond_str, ins, flags, extra)  __asm__ volatile(ins)
+ 
+ #endif /* CONFIG_GENERIC_BUG */
+ 
+@@ -174,7 +174,7 @@ do {									\
+ 	int __flags = (flags) | BUGFLAG_WARNING | BUGFLAG_ARGS ;	\
+ 	__WARN_validate_printf(format, ## arg);				\
+ 	static_call_mod(WARN_trap)(__WARN_bug_entry(__flags, format), ## arg); \
+-	asm (""); /* inhibit tail-call optimization */			\
++	__asm__ (""); /* inhibit tail-call optimization */			\
+ } while (0)
+ 
+ #define __WARN_printf(taint, fmt, arg...) \
+diff --git a/arch/x86/include/asm/ibt.h b/arch/x86/include/asm/ibt.h
+index 5e45d64247222319fda3e87b35551b34268ae272..e2a7cef2ebd38f10d57d37c00e6bdb49b6a8d467 100644
+--- a/arch/x86/include/asm/ibt.h
++++ b/arch/x86/include/asm/ibt.h
+@@ -49,7 +49,7 @@ static __always_inline __attribute_const__ u32 gen_endbr(void)
+ 	 * Generate ENDBR64 in a way that is sure to not result in
+ 	 * an ENDBR64 instruction as immediate.
+ 	 */
+-	asm ( "mov $~0xfa1e0ff3, %[endbr]\n\t"
++	__asm__ ( "mov $~0xfa1e0ff3, %[endbr]\n\t"
+ 	      "not %[endbr]\n\t"
+ 	       : [endbr] "=&r" (endbr) );
+ 
+diff --git a/arch/x86/include/asm/jump_label.h b/arch/x86/include/asm/jump_label.h
+index 05b16299588d588bd96a952fee8498a0899544e9..cc38fb40709247b4e3ee54c7821973a52524fdc0 100644
+--- a/arch/x86/include/asm/jump_label.h
++++ b/arch/x86/include/asm/jump_label.h
+@@ -34,7 +34,7 @@
+ 
+ static __always_inline bool arch_static_branch(struct static_key * const key, const bool branch)
+ {
+-	asm goto(ARCH_STATIC_BRANCH_ASM("%c0 + %c1", "%l[l_yes]")
++	__asm__ goto(ARCH_STATIC_BRANCH_ASM("%c0 + %c1", "%l[l_yes]")
+ 		: :  "i" (key), "i" (branch) : : l_yes);
+ 
+ 	return false;
+@@ -44,7 +44,7 @@ l_yes:
+ 
+ static __always_inline bool arch_static_branch_jump(struct static_key * const key, const bool branch)
+ {
+-	asm goto("1:"
++	__asm__ goto("1:"
+ 		"jmp %l[l_yes]\n\t"
+ 		JUMP_TABLE_ENTRY("%c0 + %c1", "%l[l_yes]")
+ 		: :  "i" (key), "i" (branch) : : l_yes);
+diff --git a/arch/x86/include/asm/rmwcc.h b/arch/x86/include/asm/rmwcc.h
+index 54c8fc43068406170934d343eeb1cc3a62cfb6c6..c90e89ea892500d8cb4e8431dd8c7f5a4601c774 100644
+--- a/arch/x86/include/asm/rmwcc.h
++++ b/arch/x86/include/asm/rmwcc.h
+@@ -4,7 +4,7 @@
+ 
+ #include <linux/args.h>
+ 
+-#define __CLOBBERS_MEM(clb...)	"memory", ## clb
++#define __CLOBBERS_MEM(...)	"memory" __VA_OPT__(,) __VA_ARGS__
+ 
+ #define __GEN_RMWcc(fullop, _var, cc, clobbers, ...)			\
+ ({									\
+@@ -21,7 +21,7 @@
+ #define GEN_UNARY_RMWcc_3(op, var, cc)					\
+ 	GEN_UNARY_RMWcc_4(op, var, cc, "%[var]")
+ 
+-#define GEN_UNARY_RMWcc(X...)	CONCATENATE(GEN_UNARY_RMWcc_, COUNT_ARGS(X))(X)
++#define GEN_UNARY_RMWcc(...)	CONCATENATE(GEN_UNARY_RMWcc_, COUNT_ARGS(__VA_ARGS__))(__VA_ARGS__)
+ 
+ #define GEN_BINARY_RMWcc_6(op, var, cc, vcon, _val, arg0)		\
+ 	__GEN_RMWcc(op " %[val], " arg0, var, cc,			\
+@@ -30,14 +30,14 @@
+ #define GEN_BINARY_RMWcc_5(op, var, cc, vcon, val)			\
+ 	GEN_BINARY_RMWcc_6(op, var, cc, vcon, val, "%[var]")
+ 
+-#define GEN_BINARY_RMWcc(X...)	CONCATENATE(GEN_BINARY_RMWcc_, COUNT_ARGS(X))(X)
++#define GEN_BINARY_RMWcc(...)	CONCATENATE(GEN_BINARY_RMWcc_, COUNT_ARGS(__VA_ARGS__))(__VA_ARGS__)
+ 
+-#define GEN_UNARY_SUFFIXED_RMWcc(op, suffix, var, cc, clobbers...)	\
++#define GEN_UNARY_SUFFIXED_RMWcc(op, suffix, var, cc, ...)	\
+ 	__GEN_RMWcc(op " %[var]\n\t" suffix, var, cc,			\
+-		    __CLOBBERS_MEM(clobbers))
++		    __CLOBBERS_MEM(__VA_ARGS__))
+ 
+-#define GEN_BINARY_SUFFIXED_RMWcc(op, suffix, var, cc, vcon, _val, clobbers...)\
++#define GEN_BINARY_SUFFIXED_RMWcc(op, suffix, var, cc, vcon, _val, ...)\
+ 	__GEN_RMWcc(op " %[val], %[var]\n\t" suffix, var, cc,		\
+-		    __CLOBBERS_MEM(clobbers), [val] vcon (_val))
++		    __CLOBBERS_MEM(__VA_ARGS__), [val] vcon (_val))
+ 
+ #endif /* _ASM_X86_RMWcc */
+diff --git a/arch/x86/include/asm/shared/string.h b/arch/x86/include/asm/shared/string.h
+index 6bef90d62a21138ec56c939ffc474732999bf465..da2310d49fc26649ef11a33ac97d262c51052423 100644
+--- a/arch/x86/include/asm/shared/string.h
++++ b/arch/x86/include/asm/shared/string.h
+@@ -6,7 +6,7 @@ static __always_inline void *__inline_memcpy(void *to, const void *from, size_t
+ {
+ 	void *ret = to;
+ 
+-	asm volatile("rep movsb"
++	__asm__ volatile("rep movsb"
+ 		     : "+D" (to), "+S" (from), "+c" (len)
+ 		     : : "memory");
+ 	return ret;
+@@ -16,7 +16,7 @@ static __always_inline void *__inline_memset(void *s, int v, size_t n)
+ {
+ 	void *ret = s;
+ 
+-	asm volatile("rep stosb"
++	__asm__ volatile("rep stosb"
+ 		     : "+D" (s), "+c" (n)
+ 		     : "a" ((uint8_t)v)
+ 		     : "memory");
+@@ -41,7 +41,7 @@ static __always_inline int __inline_memcmp(const void *s1, const void *s2, size_
+ 	 * On x86 the flag status bits are automatically added to the clobber
+ 	 * set when there are no =@ccXY constraints. Keep it as documentation.
+ 	 */
+-	asm volatile("test %3, %3\n\t"
++	__asm__ volatile("test %3, %3\n\t"
+ 		     "repe cmpsb"
+ 		     : "=@ccnz" (diff), "+D" (s1), "+S" (s2), "+c" (len)
+ 		     : : /* "cc", */ "memory");
+diff --git a/arch/x86/include/asm/string_64.h b/arch/x86/include/asm/string_64.h
+index 4635616863f53d0e1be1cd596b7141ee63bfdf44..be2cb9d867d3f79d98baa7d8c2d6d95929db4323 100644
+--- a/arch/x86/include/asm/string_64.h
++++ b/arch/x86/include/asm/string_64.h
+@@ -31,8 +31,8 @@ KCFI_REFERENCE(__memset);
+ #define __HAVE_ARCH_MEMSET16
+ static inline void *memset16(uint16_t *s, uint16_t v, size_t n)
+ {
+-	const auto s0 = s;
+-	asm volatile (
++	uint16_t *const s0 = s;
++	__asm__ volatile (
+ 		"rep stosw"
+ 		: "+D" (s), "+c" (n)
+ 		: "a" (v)
+@@ -44,8 +44,8 @@ static inline void *memset16(uint16_t *s, uint16_t v, size_t n)
+ #define __HAVE_ARCH_MEMSET32
+ static inline void *memset32(uint32_t *s, uint32_t v, size_t n)
+ {
+-	const auto s0 = s;
+-	asm volatile (
++	uint32_t *const s0 = s;
++	__asm__ volatile (
+ 		"rep stosl"
+ 		: "+D" (s), "+c" (n)
+ 		: "a" (v)
+@@ -57,8 +57,8 @@ static inline void *memset32(uint32_t *s, uint32_t v, size_t n)
+ #define __HAVE_ARCH_MEMSET64
+ static inline void *memset64(uint64_t *s, uint64_t v, size_t n)
+ {
+-	const auto s0 = s;
+-	asm volatile (
++	uint64_t *const s0 = s;
++	__asm__ volatile (
+ 		"rep stosq"
+ 		: "+D" (s), "+c" (n)
+ 		: "a" (v)
+@@ -87,14 +87,14 @@ static __always_inline void memcpy_flushcache(void *dst, const void *src, size_t
+ 	if (__builtin_constant_p(cnt)) {
+ 		switch (cnt) {
+ 			case 4:
+-				asm ("movntil %1, %0" : "=m"(*(u32 *)dst) : "r"(*(u32 *)src));
++				__asm__ ("movntil %1, %0" : "=m"(*(u32 *)dst) : "r"(*(u32 *)src));
+ 				return;
+ 			case 8:
+-				asm ("movntiq %1, %0" : "=m"(*(u64 *)dst) : "r"(*(u64 *)src));
++				__asm__ ("movntiq %1, %0" : "=m"(*(u64 *)dst) : "r"(*(u64 *)src));
+ 				return;
+ 			case 16:
+-				asm ("movntiq %1, %0" : "=m"(*(u64 *)dst) : "r"(*(u64 *)src));
+-				asm ("movntiq %1, %0" : "=m"(*(u64 *)(dst + 8)) : "r"(*(u64 *)(src + 8)));
++				__asm__ ("movntiq %1, %0" : "=m"(*(u64 *)dst) : "r"(*(u64 *)src));
++				__asm__ ("movntiq %1, %0" : "=m"(*(u64 *)(dst + 8)) : "r"(*(u64 *)(src + 8)));
+ 				return;
+ 		}
+ 	}
+diff --git a/arch/x86/include/uapi/asm/swab.h b/arch/x86/include/uapi/asm/swab.h
+index cd3fd8ddbe9a31d25ae0e49e92929d997eb4b374..733722c52802642e05cdf9ce4e44a6893ea9eda6 100644
+--- a/arch/x86/include/uapi/asm/swab.h
++++ b/arch/x86/include/uapi/asm/swab.h
+@@ -7,7 +7,7 @@
+ 
+ static inline __attribute_const__ __u32 __arch_swab32(__u32 val)
+ {
+-	asm("bswapl %0" : "=r" (val) : "0" (val));
++	__asm__("bswapl %0" : "=r" (val) : "0" (val));
+ 	return val;
+ }
+ #define __arch_swab32 __arch_swab32
+@@ -23,12 +23,12 @@ static inline __attribute_const__ __u64 __arch_swab64(__u64 val)
+ 		__u64 u;
+ 	} v;
+ 	v.u = val;
+-	asm("bswapl %0 ; bswapl %1 ; xchgl %0,%1"
++	__asm__("bswapl %0 ; bswapl %1 ; xchgl %0,%1"
+ 	    : "=r" (v.s.a), "=r" (v.s.b)
+ 	    : "0" (v.s.a), "1" (v.s.b));
+ 	return v.u;
+ #else /* __i386__ */
+-	asm("bswapq %0" : "=r" (val) : "0" (val));
++	__asm__("bswapq %0" : "=r" (val) : "0" (val));
+ 	return val;
+ #endif
+ }
+diff --git a/arch/x86/kernel/cpu/resctrl/monitor.c b/arch/x86/kernel/cpu/resctrl/monitor.c
+index eee76570cf6ac9a21a8bf91b4cb4d349f4621ca3..b8fe856097a923254da0a824940749e6b1cc9f25 100644
+--- a/arch/x86/kernel/cpu/resctrl/monitor.c
++++ b/arch/x86/kernel/cpu/resctrl/monitor.c
+@@ -468,11 +468,13 @@ int __init rdt_get_l3_mon_config(struct rdt_resource *r)
+ 	if (rdt_cpu_has(X86_FEATURE_ABMC) &&
+ 	    (rdt_cpu_has(X86_FEATURE_CQM_MBM_TOTAL) ||
+ 	     rdt_cpu_has(X86_FEATURE_CQM_MBM_LOCAL))) {
++		const unsigned long mbm_cntr_mask = GENMASK(15, 0);
++
+ 		r->mon.mbm_cntr_assignable = true;
+ 		r->mon.mbm_cntr_configurable = true;
+ 		cpuid_count(0x80000020, 5, &eax, &ebx, &ecx, &edx);
+ 		/* cntr_id is 12 bits and can only encode 4096 counters. */
+-		r->mon.num_mbm_cntrs = min((ebx & GENMASK(15, 0)) + 1, BIT(12));
++		r->mon.num_mbm_cntrs = min((ebx & mbm_cntr_mask) + 1, BIT(12));
+ 	}
+ 
+ 	r->mon_capable = true;
+diff --git a/arch/x86/xen/smp_pv.c b/arch/x86/xen/smp_pv.c
+index c2812f8177bba4edac99af28f184990e2caa1207..3b02c8fea50a0e708b32bb635d3b97def6fba3a1 100644
+--- a/arch/x86/xen/smp_pv.c
++++ b/arch/x86/xen/smp_pv.c
+@@ -243,14 +243,14 @@ cpu_initialize_context(unsigned int cpu, struct task_struct *idle)
+ 	 * pointing just below where pt_regs would be if it were a normal
+ 	 * kernel entry.
+ 	 */
+-	ctxt->user_regs.eip = (unsigned long)asm_cpu_bringup_and_idle;
++	ctxt->user_regs.rip = (unsigned long)asm_cpu_bringup_and_idle;
+ 	ctxt->flags = VGCF_IN_KERNEL;
+-	ctxt->user_regs.eflags = 0x1000; /* IOPL_RING1 */
++	ctxt->user_regs.rflags = 0x1000; /* IOPL_RING1 */
+ 	ctxt->user_regs.ds = __USER_DS;
+ 	ctxt->user_regs.es = __USER_DS;
+ 	ctxt->user_regs.ss = __KERNEL_DS;
+ 	ctxt->user_regs.cs = __KERNEL_CS;
+-	ctxt->user_regs.esp = (unsigned long)task_pt_regs(idle);
++	ctxt->user_regs.rsp = (unsigned long)task_pt_regs(idle);
+ 
+ 	xen_copy_trap_info(ctxt->trap_ctxt);
+ 
+diff --git a/block/partitions/efi.c b/block/partitions/efi.c
+index b31227a13db0bee70763176aeebba64669a6f355..f337f8dda70117cfa13283e3cc90d4b8fa4600c6 100644
+--- a/block/partitions/efi.c
++++ b/block/partitions/efi.c
+@@ -727,6 +727,8 @@ int efi_partition(struct parsed_partitions *state)
+ 
+ 	for (i = 0; i < le32_to_cpu(gpt->num_partition_entries) && i < state->limit-1; i++) {
+ 		struct partition_meta_info *info;
++		const size_t label_capacity = ARRAY_SIZE(info->volname) - 1;
++		const size_t name_capacity = ARRAY_SIZE(ptes[i].partition_name);
+ 		unsigned label_max;
+ 		u64 start = le64_to_cpu(ptes[i].starting_lba);
+ 		u64 size = le64_to_cpu(ptes[i].ending_lba) -
+@@ -745,8 +747,7 @@ int efi_partition(struct parsed_partitions *state)
+ 		efi_guid_to_str(&ptes[i].unique_partition_guid, info->uuid);
+ 
+ 		/* Naively convert UTF16-LE to 7 bits. */
+-		label_max = min(ARRAY_SIZE(info->volname) - 1,
+-				ARRAY_SIZE(ptes[i].partition_name));
++		label_max = min(label_capacity, name_capacity);
+ 		utf16_le_to_7bit(ptes[i].partition_name, label_max, info->volname);
+ 		state->parts[i + 1].has_info = true;
+ 	}
+diff --git a/certs/Makefile b/certs/Makefile
+index 3ee1960f9f4a59e0c27a94f433716e1a68e5ea1d..09e9fb85d12643428df2a8d8088f75ccd151ed96 100644
+--- a/certs/Makefile
++++ b/certs/Makefile
+@@ -33,38 +33,13 @@ $(obj)/x509_certificate_list: $(CONFIG_SYSTEM_TRUSTED_KEYS) $(obj)/extract-cert
+ 
+ targets += x509_certificate_list
+ 
+-# If module signing is requested, say by allyesconfig, but a key has not been
+-# supplied, then one will need to be generated to make sure the build does not
+-# fail and that the kernel may be used afterwards.
+-#
+-# We do it this way rather than having a boolean option for enabling an
+-# external private key, because 'make randconfig' might enable such a
+-# boolean option and we unfortunately can't make it depend on !RANDCONFIG.
++# A signing key is an explicit provisioned build input. Never generate or
++# replace trust material as a side effect of compilation.
+ ifeq ($(CONFIG_MODULE_SIG_KEY),certs/signing_key.pem)
+-
+-keytype-$(CONFIG_MODULE_SIG_KEY_TYPE_ECDSA) := -newkey ec -pkeyopt ec_paramgen_curve:secp384r1
+-keytype-$(CONFIG_MODULE_SIG_KEY_TYPE_MLDSA_44) := -newkey ml-dsa-44
+-keytype-$(CONFIG_MODULE_SIG_KEY_TYPE_MLDSA_65) := -newkey ml-dsa-65
+-keytype-$(CONFIG_MODULE_SIG_KEY_TYPE_MLDSA_87) := -newkey ml-dsa-87
+-
+-quiet_cmd_gen_key = GENKEY  $@
+-      cmd_gen_key = openssl req -new -nodes -utf8 -$(CONFIG_MODULE_SIG_HASH) -days 36500 \
+-		-batch -x509 -config $< \
+-		-outform PEM -out $@ -keyout $@ $(keytype-y) 2>&1
+-
+-$(obj)/signing_key.pem: $(obj)/x509.genkey FORCE
+-	$(call if_changed,gen_key)
+-
+-targets += signing_key.pem
+-
+-quiet_cmd_copy_x509_config = COPY    $@
+-      cmd_copy_x509_config = cat $(src)/default_x509.genkey > $@
+-
+-# You can provide your own config file. If not present, copy the default one.
+-$(obj)/x509.genkey:
+-	$(call cmd,copy_x509_config)
+-
+-endif # CONFIG_MODULE_SIG_KEY
++ifeq ($(wildcard $(obj)/signing_key.pem),)
++$(error Required provisioned module signing key is missing)
++endif
++endif
+ 
+ $(obj)/system_certificates.o: $(obj)/signing_key.x509
+ 
+diff --git a/drivers/dma/dw-edma/dw-edma-pcie.c b/drivers/dma/dw-edma/dw-edma-pcie.c
+index 9f237ba916deaa7560e9ebc4069e6e3460979fe1..91349309cb3b5a2a103632293d45c4364add5be3 100644
+--- a/drivers/dma/dw-edma/dw-edma-pcie.c
++++ b/drivers/dma/dw-edma/dw-edma-pcie.c
+@@ -273,6 +273,7 @@ static void dw_edma_pcie_get_synopsys_dma_data(struct pci_dev *pdev,
+ static void dw_edma_pcie_get_xilinx_dma_data(struct pci_dev *pdev,
+ 					     struct dw_edma_pcie_data *pdata)
+ {
++	unsigned long wr_ch, rd_ch;
+ 	u32 val, map;
+ 	u16 vsec;
+ 	u64 off;
+@@ -299,10 +300,10 @@ static void dw_edma_pcie_get_xilinx_dma_data(struct pci_dev *pdev,
+ 	pdata->rg.bar = FIELD_GET(DW_PCIE_XILINX_MDB_VSEC_DMA_BAR, val);
+ 
+ 	pci_read_config_dword(pdev, vsec + 0xc, &val);
+-	pdata->wr_ch_cnt = min(pdata->wr_ch_cnt,
+-			       FIELD_GET(DW_PCIE_XILINX_MDB_VSEC_DMA_WR_CH, val));
+-	pdata->rd_ch_cnt = min(pdata->rd_ch_cnt,
+-			       FIELD_GET(DW_PCIE_XILINX_MDB_VSEC_DMA_RD_CH, val));
++	wr_ch = FIELD_GET(DW_PCIE_XILINX_MDB_VSEC_DMA_WR_CH, val);
++	pdata->wr_ch_cnt = min(pdata->wr_ch_cnt, wr_ch);
++	rd_ch = FIELD_GET(DW_PCIE_XILINX_MDB_VSEC_DMA_RD_CH, val);
++	pdata->rd_ch_cnt = min(pdata->rd_ch_cnt, rd_ch);
+ 
+ 	pci_read_config_dword(pdev, vsec + 0x14, &val);
+ 	off = val;
+diff --git a/drivers/gpio/gpio-ltc4283.c b/drivers/gpio/gpio-ltc4283.c
+index 88aa6216006a90663253350d9411286ee2168bf3..d385131989e28fbed30090ae1c248eaa859c7bf5 100644
+--- a/drivers/gpio/gpio-ltc4283.c
++++ b/drivers/gpio/gpio-ltc4283.c
+@@ -35,6 +35,7 @@ struct ltc4283_gpio {
+ 
+ static int ltc4283_pgio_get_direction(const struct ltc4283_gpio *st, unsigned int off)
+ {
++	unsigned long mask;
+ 	unsigned int val;
+ 	int ret;
+ 
+@@ -42,7 +43,8 @@ static int ltc4283_pgio_get_direction(const struct ltc4283_gpio *st, unsigned in
+ 	if (ret)
+ 		return ret;
+ 
+-	val = field_get(LTC4283_PGIO_CFG_MASK(off), val);
++	mask = LTC4283_PGIO_CFG_MASK(off);
++	val = field_get(mask, val);
+ 	if (val == LTC4283_PGIO_DIR_IN)
+ 		return GPIO_LINE_DIRECTION_IN;
+ 
+@@ -72,14 +74,15 @@ static int ltc4283_gpio_direction_set(const struct ltc4283_gpio *st,
+ 				      unsigned int off, bool input)
+ {
+ 	if (off >= LTC4283_PGIOX_START_NR) {
++		const unsigned long mask = LTC4283_PGIO_CFG_MASK(off);
+ 		unsigned int val = LTC4283_PGIO_DIR_OUT;
+ 
+ 		if (input)
+ 			val = LTC4283_PGIO_DIR_IN;
+ 
+-		val = field_prep(LTC4283_PGIO_CFG_MASK(off), val);
++		val = field_prep(mask, val);
+ 		return regmap_update_bits(st->regmap, LTC4283_PGIO_CONFIG,
+-					  LTC4283_PGIO_CFG_MASK(off), val);
++					  mask, val);
+ 	}
+ 
+ 	return regmap_update_bits(st->regmap, LTC4283_ADIO_CONFIG,
+diff --git a/drivers/hwmon/pc87360.c b/drivers/hwmon/pc87360.c
+index 0f8aa6b42164f4b7357a3f79fae945ec0fc023a0..4848120e15e21afa844f6c205e56da8c6e91026c 100644
+--- a/drivers/hwmon/pc87360.c
++++ b/drivers/hwmon/pc87360.c
+@@ -292,6 +292,7 @@ static void pc87360_autodiv(struct device *dev, int nr)
+ static struct pc87360_data *pc87360_update_device(struct device *dev)
+ {
+ 	struct pc87360_data *data = dev_get_drvdata(dev);
++	const size_t in_capacity = ARRAY_SIZE(data->in);
+ 	u8 i;
+ 
+ 	mutex_lock(&data->update_lock);
+@@ -323,11 +324,8 @@ static struct pc87360_data *pc87360_update_device(struct device *dev)
+ 		}
+ 
+ 		/* Voltages */
+-		/*
+-		 * The min() below does not have any practical meaning and is
+-		 * only needed to silence a warning observed with gcc 12+.
+-		 */
+-		for (i = 0; i < min(data->innr, ARRAY_SIZE(data->in)); i++) {
++		/* Bound the channel iteration to the array capacity. */
++		for (i = 0; i < min(data->innr, in_capacity); i++) {
+ 			data->in_status[i] = pc87360_read_value(data, LD_IN, i,
+ 					     PC87365_REG_IN_STATUS);
+ 			/* Clear bits */
+diff --git a/drivers/iio/accel/adxl380.c b/drivers/iio/accel/adxl380.c
+index c83e82a8385745610a3ec4d26f57f35c0b22ec69..dad61d9b204d8b55721d251a369820610d00c8e3 100644
+--- a/drivers/iio/accel/adxl380.c
++++ b/drivers/iio/accel/adxl380.c
+@@ -655,12 +655,13 @@ static int _adxl380_set_act_inact_time_ms(struct adxl380_state *st,
+ 					  enum adxl380_activity_type act,
+ 					  u32 ms)
+ {
++	const unsigned long time_max = ADXL380_TIME_MAX;
+ 	u8 reg = adxl380_time_reg_high_addr[act];
+ 	unsigned int reg_val;
+ 	int ret;
+ 
+ 	/* 500us per code is the scale factor of TIME_ACT / TIME_INACT registers */
+-	reg_val = min(DIV_ROUND_CLOSEST(ms * 1000, 500), ADXL380_TIME_MAX);
++	reg_val = min(DIV_ROUND_CLOSEST(ms * 1000, 500), time_max);
+ 
+ 	put_unaligned_be24(reg_val, &st->transf_buf[0]);
+ 
+diff --git a/drivers/iio/adc/ad7173.c b/drivers/iio/adc/ad7173.c
+index faebb7b34a151970db3be7ea79801ec2f8b5127d..8e3c94b7a58842e1ede14964ffdfbffb81c57ebf 100644
+--- a/drivers/iio/adc/ad7173.c
++++ b/drivers/iio/adc/ad7173.c
+@@ -295,9 +295,10 @@ static u16 ad7173_sinc3_odr_div_from_odr(u32 odr_millihz)
+ 	 * multiple channels are enabled (currently always the case), there
+ 	 * is an additional factor of 3.
+ 	 */
++	const unsigned long div_max = AD7173_FILTER_SINC3_MAP_DIV;
+ 	u32 div = DIV_ROUND_CLOSEST(MEGA * MILLI, odr_millihz * 32 * 3);
+ 	/* Avoid divide by 0 and limit to register field size. */
+-	return clamp(div, 1U, AD7173_FILTER_SINC3_MAP_DIV);
++	return clamp(div, 1U, div_max);
+ }
+ 
+ static unsigned int ad4111_current_channel_config[] = {
+diff --git a/drivers/iio/light/gp2ap002.c b/drivers/iio/light/gp2ap002.c
+index 1fd40d60182ec692a1cb629c4780ee970001c8f4..d4423debdda8986877d8908c831ccb30f7438f6f 100644
+--- a/drivers/iio/light/gp2ap002.c
++++ b/drivers/iio/light/gp2ap002.c
+@@ -227,6 +227,7 @@ static const u16 gp2ap002_illuminance_table[] = {
+ 
+ static int gp2ap002_get_lux(struct gp2ap002 *gp2ap002)
+ {
++	const int lux_index_max = (int)ARRAY_SIZE(gp2ap002_illuminance_table) - 1;
+ 	int ret, res;
+ 	u16 lux;
+ 
+@@ -237,7 +238,7 @@ static int gp2ap002_get_lux(struct gp2ap002 *gp2ap002)
+ 	dev_dbg(gp2ap002->dev, "read %d mA from ADC\n", res);
+ 
+ 	/* ensure we don't under/overflow */
+-	res = clamp(res, 0, (int)ARRAY_SIZE(gp2ap002_illuminance_table) - 1);
++	res = clamp(res, 0, lux_index_max);
+ 	lux = gp2ap002_illuminance_table[res];
+ 
+ 	return (int)lux;
+diff --git a/drivers/md/dm-pcache/cache_gc.c b/drivers/md/dm-pcache/cache_gc.c
+index 9cebef16d75ef0b426a22bdbef0d24d78fc2c752..57ecb06d2fa6c2611ba20c1b4e29ec6b784c845f 100644
+--- a/drivers/md/dm-pcache/cache_gc.c
++++ b/drivers/md/dm-pcache/cache_gc.c
+@@ -19,6 +19,7 @@ static void cache_key_gc(struct pcache_cache_key *key)
+ 
+ static bool need_gc(struct pcache_cache *cache, struct pcache_cache_pos *dirty_tail, struct pcache_cache_pos *key_tail)
+ {
++	const size_t kset_capacity = PCACHE_KSET_ONMEDIA_SIZE_MAX;
+ 	struct dm_pcache *pcache = CACHE_TO_PCACHE(cache);
+ 	struct pcache_cache_kset_onmedia *kset_onmedia;
+ 	void *dirty_addr, *key_addr;
+@@ -36,7 +37,7 @@ static bool need_gc(struct pcache_cache *cache, struct pcache_cache_pos *dirty_t
+ 
+ 	kset_onmedia = (struct pcache_cache_kset_onmedia *)cache->gc_kset_onmedia_buf;
+ 
+-	to_copy = min(PCACHE_KSET_ONMEDIA_SIZE_MAX, cache_seg_remain(key_tail));
++	to_copy = min(kset_capacity, cache_seg_remain(key_tail));
+ 	ret = copy_mc_to_kernel(kset_onmedia, key_addr, to_copy);
+ 	if (ret) {
+ 		pcache_dev_err(pcache, "error to read kset: %d", ret);
+diff --git a/drivers/md/dm-pcache/cache_key.c b/drivers/md/dm-pcache/cache_key.c
+index 195157bef0f9b54f64e33acc97a2bdd1c5bcf7c4..d2aab7b9a0ba521e939df687f06c43f7db3cdaeb 100644
+--- a/drivers/md/dm-pcache/cache_key.c
++++ b/drivers/md/dm-pcache/cache_key.c
+@@ -772,6 +772,7 @@ err:
+ 
+ int cache_replay(struct pcache_cache *cache)
+ {
++	const size_t kset_capacity = PCACHE_KSET_ONMEDIA_SIZE_MAX;
+ 	struct dm_pcache *pcache = CACHE_TO_PCACHE(cache);
+ 	struct pcache_cache_pos pos_tail;
+ 	struct pcache_cache_pos *pos;
+@@ -779,7 +780,7 @@ int cache_replay(struct pcache_cache *cache)
+ 	u32 to_copy, count = 0, last_hops = 0;
+ 	int ret = 0;
+ 
+-	kset_onmedia = kzalloc(PCACHE_KSET_ONMEDIA_SIZE_MAX, GFP_KERNEL);
++	kset_onmedia = kzalloc(kset_capacity, GFP_KERNEL);
+ 	if (!kset_onmedia)
+ 		return -ENOMEM;
+ 
+@@ -793,7 +794,7 @@ int cache_replay(struct pcache_cache *cache)
+ 	__set_bit(pos->cache_seg->cache_seg_id, cache->seg_map);
+ 
+ 	while (true) {
+-		to_copy = min(PCACHE_KSET_ONMEDIA_SIZE_MAX, cache_seg_remain(pos));
++		to_copy = min(kset_capacity, cache_seg_remain(pos));
+ 		ret = copy_mc_to_kernel(kset_onmedia, cache_pos_addr(pos), to_copy);
+ 		if (ret) {
+ 			ret = -EIO;
+@@ -868,19 +869,20 @@ out:
+  */
+ int cache_verify_dirty_tail(struct pcache_cache *cache)
+ {
++	const size_t kset_capacity = PCACHE_KSET_ONMEDIA_SIZE_MAX;
+ 	struct pcache_cache_pos pos;
+ 	struct pcache_cache_kset_onmedia *kset_onmedia;
+ 	u32 to_copy, last_hops = 0, count = 0;
+ 	int ret = 0;
+ 
+-	kset_onmedia = kzalloc(PCACHE_KSET_ONMEDIA_SIZE_MAX, GFP_KERNEL);
++	kset_onmedia = kzalloc(kset_capacity, GFP_KERNEL);
+ 	if (!kset_onmedia)
+ 		return -ENOMEM;
+ 
+ 	cache_pos_copy(&pos, &cache->dirty_tail);
+ 
+ 	while (true) {
+-		to_copy = min(PCACHE_KSET_ONMEDIA_SIZE_MAX, cache_seg_remain(&pos));
++		to_copy = min(kset_capacity, cache_seg_remain(&pos));
+ 		ret = copy_mc_to_kernel(kset_onmedia, cache_pos_addr(&pos), to_copy);
+ 		if (ret) {
+ 			ret = -EIO;
+diff --git a/drivers/md/dm-pcache/cache_writeback.c b/drivers/md/dm-pcache/cache_writeback.c
+index e09560f172dd7e6cfbdfe26039331c25c2d584b0..5797301be9fe5916259b07531a3c4b532618b06a 100644
+--- a/drivers/md/dm-pcache/cache_writeback.c
++++ b/drivers/md/dm-pcache/cache_writeback.c
+@@ -45,6 +45,7 @@ static void writeback_end_req(struct pcache_backing_dev_req *backing_req, int re
+ 
+ static inline bool is_cache_clean(struct pcache_cache *cache, struct pcache_cache_pos *dirty_tail)
+ {
++	const size_t kset_capacity = PCACHE_KSET_ONMEDIA_SIZE_MAX;
+ 	struct dm_pcache *pcache = CACHE_TO_PCACHE(cache);
+ 	struct pcache_cache_kset_onmedia *kset_onmedia;
+ 	u32 to_copy;
+@@ -54,7 +55,7 @@ static inline bool is_cache_clean(struct pcache_cache *cache, struct pcache_cach
+ 	addr = cache_pos_addr(dirty_tail);
+ 	kset_onmedia = (struct pcache_cache_kset_onmedia *)cache->wb_kset_onmedia_buf;
+ 
+-	to_copy = min(PCACHE_KSET_ONMEDIA_SIZE_MAX, cache_seg_remain(dirty_tail));
++	to_copy = min(kset_capacity, cache_seg_remain(dirty_tail));
+ 	ret = copy_mc_to_kernel(kset_onmedia, addr, to_copy);
+ 	if (ret) {
+ 		pcache_dev_err(pcache, "error to read kset: %d", ret);
+diff --git a/drivers/net/can/kvaser_pciefd/kvaser_pciefd_core.c b/drivers/net/can/kvaser_pciefd/kvaser_pciefd_core.c
+index d8c9bfb202304ed0e211589f6f60213bcc8b6d01..09b6aaeab3c1d4b4524bdaceceae550a5c2ace79 100644
+--- a/drivers/net/can/kvaser_pciefd/kvaser_pciefd_core.c
++++ b/drivers/net/can/kvaser_pciefd/kvaser_pciefd_core.c
+@@ -1148,12 +1148,13 @@ static int kvaser_pciefd_setup_dma(struct kvaser_pciefd *pcie)
+ 
+ static int kvaser_pciefd_setup_board(struct kvaser_pciefd *pcie)
+ {
++	unsigned long nr_channels;
+ 	u32 version, srb_status, build;
+ 
+ 	version = ioread32(KVASER_PCIEFD_SYSID_ADDR(pcie) + KVASER_PCIEFD_SYSID_VERSION_REG);
+ 	build = ioread32(KVASER_PCIEFD_SYSID_ADDR(pcie) + KVASER_PCIEFD_SYSID_BUILD_REG);
+-	pcie->nr_channels = min(KVASER_PCIEFD_MAX_CAN_CHANNELS,
+-				FIELD_GET(KVASER_PCIEFD_SYSID_VERSION_NR_CHAN_MASK, version));
++	nr_channels = FIELD_GET(KVASER_PCIEFD_SYSID_VERSION_NR_CHAN_MASK, version);
++	pcie->nr_channels = min(KVASER_PCIEFD_MAX_CAN_CHANNELS, nr_channels);
+ 	pcie->fw_version.major = FIELD_GET(KVASER_PCIEFD_SYSID_VERSION_MAJOR_MASK, version);
+ 	pcie->fw_version.minor = FIELD_GET(KVASER_PCIEFD_SYSID_VERSION_MINOR_MASK, version);
+ 	pcie->fw_version.build = FIELD_GET(KVASER_PCIEFD_SYSID_BUILD_SEQ_MASK, build);
+diff --git a/drivers/net/phy/air_an8801.c b/drivers/net/phy/air_an8801.c
+index f97c78e430237e4645129d19249ff5503d6a58aa..5e1672796437c1f5d21e05bee218d6b250b0b243 100644
+--- a/drivers/net/phy/air_an8801.c
++++ b/drivers/net/phy/air_an8801.c
+@@ -296,8 +296,9 @@ static int an8801r_led_blink_set(struct phy_device *phydev, u8 index,
+ 	}
+ 
+ 	if (blink) {
+-		blink_dur = (u16)min(hw_delay_on + hw_delay_off,
+-				     LED_BLINK_DUR_MASK);
++		const unsigned long duration_mask = LED_BLINK_DUR_MASK;
++
++		blink_dur = (u16)min(hw_delay_on + hw_delay_off, duration_mask);
+ 		ret = phy_write_mmd(phydev, MDIO_MMD_VEND2, LED_BLINK_DUR,
+ 				    blink_dur);
+ 		if (ret)
+diff --git a/drivers/net/wireless/realtek/rtw89/core.c b/drivers/net/wireless/realtek/rtw89/core.c
+index 4ec628920228ad77ae195c90d67291c0e45bbe15..ba9445f7235e56ca7667db98cfdfda7c0a5a981c 100644
+--- a/drivers/net/wireless/realtek/rtw89/core.c
++++ b/drivers/net/wireless/realtek/rtw89/core.c
+@@ -1248,7 +1248,9 @@ static void rtw89_core_tx_update_injection(struct rtw89_dev *rtwdev,
+ 		desc_info->gi_ltf = 1;
+ 
+ 	if (flags & IEEE80211_TX_RC_VHT_MCS) {
+-		nss = umin(idx >> 4, ARRAY_SIZE(hw_rate->vht) - 1);
++		const size_t max_nss = ARRAY_SIZE(hw_rate->vht) - 1;
++
++		nss = umin(idx >> 4, max_nss);
+ 		mcs = idx & 0xf;
+ 		desc_info->data_rate = hw_rate->vht[nss] + mcs;
+ 	} else if (flags & IEEE80211_TX_RC_MCS) {
+diff --git a/drivers/net/wireless/realtek/rtw89/core.h b/drivers/net/wireless/realtek/rtw89/core.h
+index 2b21d969ece7b7ac93a114fc5ce405d1cd6c1630..5584e62406fcd83feefc6019fafb9686f5aca10f 100644
+--- a/drivers/net/wireless/realtek/rtw89/core.h
++++ b/drivers/net/wireless/realtek/rtw89/core.h
+@@ -71,8 +71,11 @@ extern const struct ieee80211_ops rtw89_ops;
+ 	 sizeof(struct ieee80211_radiotap_tlv) + \
+ 	 ALIGN(sizeof(struct ieee80211_radiotap_eht_usig), 4))
+ #define RTW89_RADIOTAP_ROOM \
+-	ALIGN(max3(RTW89_RADIOTAP_ROOM_VHT, RTW89_RADIOTAP_ROOM_HE, \
+-		   RTW89_RADIOTAP_ROOM_EHT), 64)
++	({ \
++		const size_t __eht_room = RTW89_RADIOTAP_ROOM_EHT; \
++		ALIGN(max3(RTW89_RADIOTAP_ROOM_VHT, RTW89_RADIOTAP_ROOM_HE, \
++			   __eht_room), 64); \
++	})
+ 
+ #define RTW89_HTC_MASK_VARIANT GENMASK(1, 0)
+ #define RTW89_HTC_VARIANT_HE 3
+diff --git a/drivers/net/wireless/realtek/rtw89/debug.c b/drivers/net/wireless/realtek/rtw89/debug.c
+index 7e640c7166e4d1c7bc4270d9a0f597abf818155d..18f33e349246280adec5e630a044ba69d818eb70 100644
+--- a/drivers/net/wireless/realtek/rtw89/debug.c
++++ b/drivers/net/wireless/realtek/rtw89/debug.c
+@@ -4378,6 +4378,9 @@ static int rtw89_get_bb_stat(struct rtw89_dev *rtwdev, struct rtw89_bb_ctx *bb,
+ 	const struct rtw89_chip_info *chip = rtwdev->chip;
+ 	char *p = buf, *end = buf + bufsz;
+ 	u8 factor = chip->txpwr_factor_rf;
++	const size_t info_count = ARRAY_SIZE(tx_stat->info);
++	const size_t common_ctrl_count = ARRAY_SIZE(tx_stat->common_ctrl);
++	const size_t txpwr_count = ARRAY_SIZE(tx_stat->txpwr);
+ 	u32 reg_nr;
+ 	s32 val;
+ 	int i;
+@@ -4428,7 +4431,7 @@ static int rtw89_get_bb_stat(struct rtw89_dev *rtwdev, struct rtw89_bb_ctx *bb,
+ 	val = sign_extend32(tx_stat->tmac_txpwr, 8);
+ 	p += scnprintf(p, end - p, "TXPWR TMAC: %d,", val >> factor);
+ 
+-	reg_nr = min(chip->rf_path_num, ARRAY_SIZE(tx_stat->txpwr));
++	reg_nr = min(chip->rf_path_num, txpwr_count);
+ 	for (i = 0; i < reg_nr; i++) {
+ 		val = sign_extend32(tx_stat->txpwr[i], 8);
+ 		p += scnprintf(p, end - p, " P%d: %d%s",
+@@ -4440,14 +4443,14 @@ static int rtw89_get_bb_stat(struct rtw89_dev *rtwdev, struct rtw89_bb_ctx *bb,
+ 		       tx_stat->max_mcs, tx_stat->stbc);
+ 
+ 	p += scnprintf(p, end - p, "Info: [");
+-	reg_nr = min(physts->tx_info.reg_nr, ARRAY_SIZE(tx_stat->info));
++	reg_nr = min(physts->tx_info.reg_nr, info_count);
+ 	for (i = 0; i < reg_nr; i++)
+ 		p += scnprintf(p, end - p, "0x%08x%s",
+ 			       tx_stat->info[i], (i < reg_nr - 1) ? ", " : "");
+ 	p += scnprintf(p, end - p, "]\n");
+ 
+ 	p += scnprintf(p, end - p, "Common ctrl: [");
+-	reg_nr = min(physts->tx_common_ctrl.reg_nr, ARRAY_SIZE(tx_stat->common_ctrl));
++	reg_nr = min(physts->tx_common_ctrl.reg_nr, common_ctrl_count);
+ 	for (i = 0; i < reg_nr; i++)
+ 		p += scnprintf(p, end - p, "0x%08x%s",
+ 			       tx_stat->common_ctrl[i], (i < reg_nr - 1) ? ", " : "");
+diff --git a/drivers/net/wireless/realtek/rtw89/phy.c b/drivers/net/wireless/realtek/rtw89/phy.c
+index c78107e922063a6b7a4714a285d6213fe6eca47a..17b0972e8f9355ae592c1891ac0e5696fb33e5e6 100644
+--- a/drivers/net/wireless/realtek/rtw89/phy.c
++++ b/drivers/net/wireless/realtek/rtw89/phy.c
+@@ -6165,6 +6165,9 @@ static void rtw89_phy_tx_stat_update(struct rtw89_dev *rtwdev, struct rtw89_bb_c
+ 	const struct rtw89_physts_regs *physts = phy->physts;
+ 	struct rtw89_tx_stat_info *tx_stat = &bb->tx_stat;
+ 	const struct rtw89_chip_info *chip = rtwdev->chip;
++	const size_t info_count = ARRAY_SIZE(tx_stat->info);
++	const size_t common_ctrl_count = ARRAY_SIZE(tx_stat->common_ctrl);
++	const size_t txpwr_count = ARRAY_SIZE(tx_stat->txpwr);
+ 	u32 reg_nr;
+ 	u32 val;
+ 	u32 i;
+@@ -6178,16 +6181,16 @@ static void rtw89_phy_tx_stat_update(struct rtw89_dev *rtwdev, struct rtw89_bb_c
+ 	rtw89_phy_write32_mask(rtwdev, physts->mac_phy_intf_sel.addr,
+ 			       physts->mac_phy_intf_sel.mask, val);
+ 
+-	reg_nr = min(physts->tx_info.reg_nr, ARRAY_SIZE(tx_stat->info));
++	reg_nr = min(physts->tx_info.reg_nr, info_count);
+ 	for (i = 0; i < reg_nr; i++)
+ 		tx_stat->info[i] = rtw89_phy_read32(rtwdev, physts->tx_info.regs[i]);
+ 
+-	reg_nr = min(physts->tx_common_ctrl.reg_nr, ARRAY_SIZE(tx_stat->common_ctrl));
++	reg_nr = min(physts->tx_common_ctrl.reg_nr, common_ctrl_count);
+ 	for (i = 0; i < reg_nr; i++)
+ 		tx_stat->common_ctrl[i] =
+ 			rtw89_phy_read32(rtwdev, physts->tx_common_ctrl.regs[i]);
+ 
+-	reg_nr = min(chip->rf_path_num, ARRAY_SIZE(tx_stat->txpwr));
++	reg_nr = min(chip->rf_path_num, txpwr_count);
+ 	for (i = 0; i < reg_nr; i++)
+ 		tx_stat->txpwr[i] = rtw89_phy_read32_mask(rtwdev, physts->txpwr[i].addr,
+ 							  physts->txpwr[i].mask);
+diff --git a/drivers/net/wwan/t7xx/t7xx_port_proxy.c b/drivers/net/wwan/t7xx/t7xx_port_proxy.c
+index 4fc131f9632f870caa797498011e402b09327307..18ed5acbfc540f30dca50b02e3497a353a121521 100644
+--- a/drivers/net/wwan/t7xx/t7xx_port_proxy.c
++++ b/drivers/net/wwan/t7xx/t7xx_port_proxy.c
+@@ -49,9 +49,6 @@
+ 	     i < (proxy)->port_count;		\
+ 	     i++, (p) = &(proxy)->ports[i])
+ 
+-#define T7XX_MAX_POSSIBLE_PORTS_NUM	\
+-	(max(ARRAY_SIZE(t7xx_port_conf), ARRAY_SIZE(t7xx_early_port_conf)))
+-
+ static const struct t7xx_port_conf t7xx_port_conf[] = {
+ 	{
+ 		.tx_ch = PORT_CH_UART2_TX,
+@@ -583,11 +580,12 @@ static int t7xx_proxy_alloc(struct t7xx_modem *md)
+ {
+ 	struct device *dev = &md->t7xx_dev->pdev->dev;
+ 	struct port_proxy *port_prox;
++	const size_t normal_count = ARRAY_SIZE(t7xx_port_conf);
++	const size_t early_count = ARRAY_SIZE(t7xx_early_port_conf);
++	const size_t max_count = max(normal_count, early_count);
+ 
+ 	port_prox = devm_kzalloc(dev,
+-				 struct_size(port_prox,
+-					     ports,
+-					     T7XX_MAX_POSSIBLE_PORTS_NUM),
++				 struct_size(port_prox, ports, max_count),
+ 				 GFP_KERNEL);
+ 	if (!port_prox)
+ 		return -ENOMEM;
+diff --git a/drivers/platform/x86/uniwill/uniwill-acpi.c b/drivers/platform/x86/uniwill/uniwill-acpi.c
+index 7a2eeaec4c961c32f8e487051e377c733c5f881b..563196ea1b841bef4344979909c5bf6d17e54609 100644
+--- a/drivers/platform/x86/uniwill/uniwill-acpi.c
++++ b/drivers/platform/x86/uniwill/uniwill-acpi.c
+@@ -1661,6 +1661,7 @@ static int uniwill_kbd_led_write_brightness(struct uniwill_data *data, int brigh
+ 
+ static int uniwill_kbd_led_read_brightness(struct uniwill_data *data)
+ {
++	unsigned long brightness;
+ 	unsigned int regval;
+ 	int ret;
+ 
+@@ -1668,7 +1669,8 @@ static int uniwill_kbd_led_read_brightness(struct uniwill_data *data)
+ 	if (ret < 0)
+ 		return ret;
+ 
+-	return min(FIELD_GET(KBD_BRIGHTNESS_MASK, regval), data->kbd_led_max_brightness);
++	brightness = FIELD_GET(KBD_BRIGHTNESS_MASK, regval);
++	return min(brightness, data->kbd_led_max_brightness);
+ }
+ 
+ static int uniwill_kbd_led_brightness_set(struct led_classdev *led_cdev,
+diff --git a/drivers/slimbus/messaging.c b/drivers/slimbus/messaging.c
+index ee127ef42046bfb9f7a1e57500e52e4fa97aa3d7..aee580b46240da484b73fc4b1e17fe5f90996fe5 100644
+--- a/drivers/slimbus/messaging.c
++++ b/drivers/slimbus/messaging.c
+@@ -214,7 +214,9 @@ static u16 slim_slicesize(int code)
+ 		0, 1, 2, 3, 3, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 7
+ 	};
+ 
+-	code = clamp(code, 1, (int)ARRAY_SIZE(sizetocode));
++	const int code_max = (int)ARRAY_SIZE(sizetocode);
++
++	code = clamp(code, 1, code_max);
+ 
+ 	return sizetocode[code - 1];
+ }
+diff --git a/drivers/usb/host/xhci.c b/drivers/usb/host/xhci.c
+index c5000b82b107889dce1041b93072165143e4dbc5..2ef0b679af6133f8a490af2d42ad851f37d4f420 100644
+--- a/drivers/usb/host/xhci.c
++++ b/drivers/usb/host/xhci.c
+@@ -5441,6 +5441,7 @@ int xhci_gen_setup(struct usb_hcd *hcd, xhci_get_quirks_t get_quirks)
+ 	int			retval;
+ 	u32			hcs_params1;
+ 	u32			hc_capbase;
++	unsigned long		slots, ports, intrs;
+ 
+ 	/* Accept arbitrarily long scatter-gather lists */
+ 	hcd->self.sg_tablesize = ~0;
+@@ -5480,14 +5481,17 @@ int xhci_gen_setup(struct usb_hcd *hcd, xhci_get_quirks_t get_quirks)
+ 		xhci->hcc_params2 = readl(&xhci->cap_regs->hcc_params2);
+ 
+ 	xhci->dma_mask_bits = 64;
+-	xhci->max_slots = min(FIELD_GET(HCS_SLOTS_MASK, hcs_params1), MAX_HC_SLOTS);
+-	xhci->max_ports = min(FIELD_GET(HCS_MAX_PORTS, hcs_params1), MAX_HC_PORTS);
++	slots = FIELD_GET(HCS_SLOTS_MASK, hcs_params1);
++	ports = FIELD_GET(HCS_MAX_PORTS, hcs_params1);
++	intrs = FIELD_GET(HCS_MAX_INTRS, hcs_params1);
++	xhci->max_slots = min(slots, MAX_HC_SLOTS);
++	xhci->max_ports = min(ports, MAX_HC_PORTS);
+ 
+ 	/* xhci-plat or xhci-pci might have set max_interrupters already */
+ 	if (!xhci->max_interrupters)
+-		xhci->max_interrupters = min(FIELD_GET(HCS_MAX_INTRS, hcs_params1), MAX_HC_INTRS);
+-	else if (xhci->max_interrupters > FIELD_GET(HCS_MAX_INTRS, hcs_params1))
+-		xhci->max_interrupters = FIELD_GET(HCS_MAX_INTRS, hcs_params1);
++		xhci->max_interrupters = min(intrs, MAX_HC_INTRS);
++	else if (xhci->max_interrupters > intrs)
++		xhci->max_interrupters = intrs;
+ 
+ 	xhci->quirks |= quirks;
+ 
+diff --git a/drivers/virtio/Kconfig b/drivers/virtio/Kconfig
+index ce5bc0d9ea2873c04461fd28cca845be020b4ac2..ec6fe6a27e53c4b108b4d44d524a86e5778cf5e4 100644
+--- a/drivers/virtio/Kconfig
++++ b/drivers/virtio/Kconfig
+@@ -61,9 +61,11 @@ config VIRTIO_PCI
+ 	  If unsure, say M.
+ 
+ config VIRTIO_PCI_ADMIN_LEGACY
+-	bool
++	bool "Legacy Virtio PCI administration commands"
+ 	depends on VIRTIO_PCI && (X86 || COMPILE_TEST)
+-	default y
++	help
++	  Enable legacy register and queue notification administration
++	  commands for SR-IOV virtual functions.
+ 
+ config VIRTIO_PCI_LEGACY
+ 	bool "Support for legacy virtio draft 0.9.X and older devices"
+diff --git a/drivers/virtio/virtio_balloon.c b/drivers/virtio/virtio_balloon.c
+index b30a0ca26292686b4fa23f87cac2eaf2465263ce..fa5dd2171dcbee365d5a8e596c819cfd87c9dab0 100644
+--- a/drivers/virtio/virtio_balloon.c
++++ b/drivers/virtio/virtio_balloon.c
+@@ -244,13 +244,14 @@ static void set_page_pfns(struct virtio_balloon *vb,
+ 
+ static unsigned int fill_balloon(struct virtio_balloon *vb, size_t num)
+ {
++	const size_t pfn_capacity = ARRAY_SIZE(vb->pfns);
+ 	unsigned int num_allocated_pages;
+ 	struct page *page, *next;
+ 	unsigned int num_pfns;
+ 	LIST_HEAD(pages);
+ 
+ 	/* We can only do one array worth at a time. */
+-	num = min(num, ARRAY_SIZE(vb->pfns));
++	num = min(num, pfn_capacity);
+ 
+ 	for (num_pfns = 0; num_pfns < num;
+ 	     num_pfns += VIRTIO_BALLOON_PAGES_PER_PAGE) {
+@@ -303,13 +304,14 @@ static void release_pages_balloon(struct virtio_balloon *vb,
+ 
+ static unsigned int leak_balloon(struct virtio_balloon *vb, size_t num)
+ {
++	const size_t pfn_capacity = ARRAY_SIZE(vb->pfns);
+ 	unsigned int num_freed_pages;
+ 	struct page *page;
+ 	struct balloon_dev_info *vb_dev_info = &vb->vb_dev_info;
+ 	LIST_HEAD(pages);
+ 
+ 	/* We can only do one array worth at a time. */
+-	num = min(num, ARRAY_SIZE(vb->pfns));
++	num = min(num, pfn_capacity);
+ 
+ 	mutex_lock(&vb->balloon_lock);
+ 	/* We can't release more pages than taken */
+diff --git a/fs/ext4/namei.c b/fs/ext4/namei.c
+index 231a274b814ecbd41021a6e9f6a47077c6b5fee1..d3f4e8860ef8063f28a72b6e8cd87c2f9cd15e0e 100644
+--- a/fs/ext4/namei.c
++++ b/fs/ext4/namei.c
+@@ -1523,6 +1523,7 @@ static struct buffer_head *__ext4_find_entry(struct inode *dir,
+ {
+ 	struct super_block *sb;
+ 	struct buffer_head *bh_use[NAMEI_RA_SIZE];
++	const size_t bh_capacity = ARRAY_SIZE(bh_use);
+ 	struct buffer_head *bh, *ret = NULL;
+ 	ext4_lblk_t start, block;
+ 	const u8 *name = fname->usr_fname->name;
+@@ -1599,7 +1600,7 @@ restart:
+ 				ra_max = start - block;
+ 			else
+ 				ra_max = nblocks - block;
+-			ra_max = min(ra_max, ARRAY_SIZE(bh_use));
++			ra_max = min(ra_max, bh_capacity);
+ 			retval = ext4_bread_batch(dir, block, ra_max,
+ 						  false /* wait */, bh_use);
+ 			if (retval) {
+diff --git a/fs/ntfs3/index.c b/fs/ntfs3/index.c
+index 9efd2ef024672959f551486d2a1f6259c67d47fd..a600027a13cdc0735bf967c3e2139b05bbe9abe0 100644
+--- a/fs/ntfs3/index.c
++++ b/fs/ntfs3/index.c
+@@ -763,6 +763,7 @@ static struct NTFS_DE *hdr_find_e(const struct ntfs_index *indx,
+ 	u32 off = le32_to_cpu(hdr->de_off);
+ 	u32 total = le32_to_cpu(hdr->total);
+ 	u16 offs[128];
++	const int offsets_capacity = (int)ARRAY_SIZE(offs);
+ 
+ fill_table:
+ 	if (end > total)
+@@ -804,7 +805,7 @@ binary_search:
+ 				return NULL;
+ 
+ 			max_idx = 0;
+-			table_size = min(table_size * 2, (int)ARRAY_SIZE(offs));
++			table_size = min(table_size * 2, offsets_capacity);
+ 			goto fill_table;
+ 		}
+ 	} else if (diff2 < 0) {
+diff --git a/fs/proc/base.c b/fs/proc/base.c
+index 1455de58e53cf0446e1674cdbfd096cfdf2acaa9..bd130834ec4530e38e302c32c052976a8186ec9b 100644
+--- a/fs/proc/base.c
++++ b/fs/proc/base.c
+@@ -3541,7 +3541,7 @@ static bool next_tgid(struct tgid_iter *it)
+ 	rcu_read_lock();
+ 	while (1) {
+ 		it->tgid += 1;
+-		const auto pid = find_ge_pid(it->tgid, it->pid_ns);
++		auto const pid = find_ge_pid(it->tgid, it->pid_ns);
+ 		if (pid) {
+ 			it->tgid = pid_nr_ns(pid, it->pid_ns);
+ 			it->task = pid_task(pid, PIDTYPE_TGID);
+diff --git a/fs/proc/inode.c b/fs/proc/inode.c
+index b7634f975d98bcb8403e00a1a4c33659ae164e3f..ab389c80e36f1cace26e3ebca0f0b7b53f6b1bee 100644
+--- a/fs/proc/inode.c
++++ b/fs/proc/inode.c
+@@ -303,7 +303,7 @@ static ssize_t proc_reg_read_iter(struct kiocb *iocb, struct iov_iter *iter)
+ 
+ static ssize_t pde_read(struct proc_dir_entry *pde, struct file *file, char __user *buf, size_t count, loff_t *ppos)
+ {
+-	const auto read = pde->proc_ops->proc_read;
++	auto const read = pde->proc_ops->proc_read;
+ 	if (read)
+ 		return read(file, buf, count, ppos);
+ 	return -EIO;
+@@ -325,7 +325,7 @@ static ssize_t proc_reg_read(struct file *file, char __user *buf, size_t count,
+ 
+ static ssize_t pde_write(struct proc_dir_entry *pde, struct file *file, const char __user *buf, size_t count, loff_t *ppos)
+ {
+-	const auto write = pde->proc_ops->proc_write;
++	auto const write = pde->proc_ops->proc_write;
+ 	if (write)
+ 		return write(file, buf, count, ppos);
+ 	return -EIO;
+@@ -347,7 +347,7 @@ static ssize_t proc_reg_write(struct file *file, const char __user *buf, size_t
+ 
+ static __poll_t pde_poll(struct proc_dir_entry *pde, struct file *file, struct poll_table_struct *pts)
+ {
+-	const auto poll = pde->proc_ops->proc_poll;
++	auto const poll = pde->proc_ops->proc_poll;
+ 	if (poll)
+ 		return poll(file, pts);
+ 	return DEFAULT_POLLMASK;
+@@ -369,7 +369,7 @@ static __poll_t proc_reg_poll(struct file *file, struct poll_table_struct *pts)
+ 
+ static long pde_ioctl(struct proc_dir_entry *pde, struct file *file, unsigned int cmd, unsigned long arg)
+ {
+-	const auto ioctl = pde->proc_ops->proc_ioctl;
++	auto const ioctl = pde->proc_ops->proc_ioctl;
+ 	if (ioctl)
+ 		return ioctl(file, cmd, arg);
+ 	return -ENOTTY;
+@@ -392,7 +392,7 @@ static long proc_reg_unlocked_ioctl(struct file *file, unsigned int cmd, unsigne
+ #ifdef CONFIG_COMPAT
+ static long pde_compat_ioctl(struct proc_dir_entry *pde, struct file *file, unsigned int cmd, unsigned long arg)
+ {
+-	const auto compat_ioctl = pde->proc_ops->proc_compat_ioctl;
++	auto const compat_ioctl = pde->proc_ops->proc_compat_ioctl;
+ 	if (compat_ioctl)
+ 		return compat_ioctl(file, cmd, arg);
+ 	return -ENOTTY;
+@@ -414,7 +414,7 @@ static long proc_reg_compat_ioctl(struct file *file, unsigned int cmd, unsigned
+ 
+ static int pde_mmap(struct proc_dir_entry *pde, struct file *file, struct vm_area_struct *vma)
+ {
+-	const auto mmap = pde->proc_ops->proc_mmap;
++	auto const mmap = pde->proc_ops->proc_mmap;
+ 	if (mmap)
+ 		return mmap(file, vma);
+ 	return -EIO;
+@@ -497,7 +497,7 @@ static int proc_reg_open(struct inode *inode, struct file *file)
+ 	if (!use_pde(pde))
+ 		return -ENOENT;
+ 
+-	const auto release = pde->proc_ops->proc_release;
++	auto const release = pde->proc_ops->proc_release;
+ 	if (release) {
+ 		pdeo = kmem_cache_alloc(pde_opener_cache, GFP_KERNEL);
+ 		if (!pdeo) {
+@@ -534,7 +534,7 @@ static int proc_reg_release(struct inode *inode, struct file *file)
+ 	struct pde_opener *pdeo;
+ 
+ 	if (pde_is_permanent(pde)) {
+-		const auto release = pde->proc_ops->proc_release;
++		auto const release = pde->proc_ops->proc_release;
+ 		if (release)
+ 			return release(inode, file);
+ 		return 0;
+diff --git a/include/linux/args.h b/include/linux/args.h
+index 0562dc51435e2dc1930f74ea435abd853f755cd6..508a10de31415dc3fd66ec5d129401019044d4d0 100644
+--- a/include/linux/args.h
++++ b/include/linux/args.h
+@@ -18,8 +18,8 @@
+  */
+ 
+ /* This counts to 15. Any more, it will return 16th argument. */
+-#define __COUNT_ARGS(_0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _n, X...) _n
+-#define COUNT_ARGS(X...) __COUNT_ARGS(, ##X, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0)
++#define __COUNT_ARGS(_0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _n, ...) _n
++#define COUNT_ARGS(...) __COUNT_ARGS(0 __VA_OPT__(,) __VA_ARGS__, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0)
+ 
+ /* Concatenate two parameters, but allow them to be expanded beforehand. */
+ #define __CONCAT(a, b) a ## b
+diff --git a/include/linux/compiler-gcc.h b/include/linux/compiler-gcc.h
+index 5de824a0b3d72cb53798c99f7b94873491214a3d..84f1de66d06c1240192f5b30e05a8145198a65c5 100644
+--- a/include/linux/compiler-gcc.h
++++ b/include/linux/compiler-gcc.h
+@@ -46,7 +46,7 @@
+  *
+  * Adding an empty inline assembly before it works around the problem
+  */
+-#define barrier_before_unreachable() asm volatile("")
++#define barrier_before_unreachable() __asm__ volatile("")
+ 
+ #if defined(CONFIG_ARCH_USE_BUILTIN_BSWAP)
+ #define __HAVE_BUILTIN_BSWAP32__
+diff --git a/include/linux/compiler_attributes.h b/include/linux/compiler_attributes.h
+index 476c4c560d1743724638ac328bf6d3b3a08b23cf..d39a1fcd69a5b5cc5f483bd2f021e67dc46e174e 100644
+--- a/include/linux/compiler_attributes.h
++++ b/include/linux/compiler_attributes.h
+@@ -101,9 +101,9 @@
+  * clang: https://clang.llvm.org/docs/AttributeReference.html#diagnose_as_builtin
+  */
+ #if __has_attribute(__diagnose_as_builtin__)
+-# define __diagnose_as(builtin...)	__attribute__((__diagnose_as_builtin__(builtin)))
++# define __diagnose_as(...)	__attribute__((__diagnose_as_builtin__(__VA_ARGS__)))
+ #else
+-# define __diagnose_as(builtin...)
++# define __diagnose_as(...)
+ #endif
+ 
+ /*
+@@ -237,7 +237,7 @@
+  *   gcc: https://gcc.gnu.org/onlinedocs/gcc/Common-Attributes.html#index-nonnull
+  * clang: https://clang.llvm.org/docs/AttributeReference.html#nonnull
+  */
+-#define __nonnull_args(x...)		__attribute__((__nonnull__(x)))
++#define __nonnull_args(...)		__attribute__((__nonnull__(__VA_ARGS__)))
+ 
+ /*
+  * Optional: only supported since gcc >= 8
+diff --git a/include/linux/compiler_types.h b/include/linux/compiler_types.h
+index c5921f13900791fe4e4a5967dad70d252e6b1492..b9e13ff00432638b04992a179be01729dfaef13c 100644
+--- a/include/linux/compiler_types.h
++++ b/include/linux/compiler_types.h
+@@ -17,6 +17,10 @@
+ 
+ #ifndef __ASSEMBLY__
+ 
++#if defined(__KERNEL__) && (!defined(__STDC_VERSION__) || __STDC_VERSION__ != 202311L)
++#error Kernel C compilation requires finalized C23
++#endif
++
+ /*
+  * C23 introduces "auto" as a standard way to define type-inferred
+  * variables, but "auto" has been a (useless) keyword even since K&R C,
+@@ -79,7 +83,7 @@ static inline void __chk_io_ptr(const volatile void __iomem *ptr) { }
+ # define __safe
+ # define __private
+ # define ACCESS_PRIVATE(p, member) ((p)->member)
+-# define __builtin_warning(x, y...) (1)
++# define __builtin_warning(x, ...) (1)
+ #endif /* __CHECKER__ */
+ 
+ #ifdef __KERNEL__
+@@ -579,7 +583,7 @@ struct ftrace_likely_data {
+  * We do it here by hand, because it doesn't hurt.
+  */
+ #ifndef asm_goto_output
+-#define asm_goto_output(x...) asm volatile goto(x)
++#define asm_goto_output(...) __asm__ volatile goto(__VA_ARGS__)
+ #endif
+ 
+ /*
+@@ -593,9 +597,9 @@ struct ftrace_likely_data {
+ #endif
+ 
+ #ifdef CONFIG_CC_HAS_ASM_INLINE
+-#define asm_inline asm __inline
++#define asm_inline __asm__ __inline
+ #else
+-#define asm_inline asm
++#define asm_inline __asm__
+ #endif
+ 
+ #ifndef __ASSEMBLY__
+diff --git a/include/linux/gfp.h b/include/linux/gfp.h
+index 872bc53f32ec870e30cec3e3832241d16f9b4aec..7a285e869973f25fc738a78fa2a2ad42a190c3b5 100644
+--- a/include/linux/gfp.h
++++ b/include/linux/gfp.h
+@@ -15,7 +15,7 @@ struct mempolicy;
+ 
+ /* Helper macro to avoid gfp flags if they are the default one */
+ #define __default_gfp(a,b,...) b
+-#define default_gfp(...) __default_gfp(,##__VA_ARGS__,GFP_KERNEL)
++#define default_gfp(...) __default_gfp(0 __VA_OPT__(,) __VA_ARGS__, GFP_KERNEL)
+ 
+ static inline bool gfpflags_allow_blocking(const gfp_t gfp_flags)
+ {
+diff --git a/include/linux/kbuild.h b/include/linux/kbuild.h
+index e7be517aaaf68da7764049044734095966a1e7be..1db30074df5fc7e159642f45a5aa4e2c6993aace 100644
+--- a/include/linux/kbuild.h
++++ b/include/linux/kbuild.h
+@@ -3,14 +3,14 @@
+ #define __LINUX_KBUILD_H
+ 
+ #define DEFINE(sym, val) \
+-	asm volatile("\n.ascii \"->" #sym " %0 " #val "\"" : : "i" (val))
++	__asm__ volatile("\n.ascii \"->" #sym " %0 " #val "\"" : : "i" (val))
+ 
+-#define BLANK() asm volatile("\n.ascii \"->\"" : : )
++#define BLANK() __asm__ volatile("\n.ascii \"->\"" : : )
+ 
+ #define OFFSET(sym, str, mem) \
+ 	DEFINE(sym, offsetof(struct str, mem))
+ 
+ #define COMMENT(x) \
+-	asm volatile("\n.ascii \"->#" x "\"")
++	__asm__ volatile("\n.ascii \"->#" x "\"")
+ 
+ #endif
+diff --git a/include/linux/stddef.h b/include/linux/stddef.h
+index e1851c50c89b521437492c28b18c966e23fd08d6..20daeaf7f08e4bf5e6e9c79dc2ae10e4b483fc31 100644
+--- a/include/linux/stddef.h
++++ b/include/linux/stddef.h
+@@ -7,10 +7,12 @@
+ #undef NULL
+ #define NULL ((void *)0)
+ 
++#if !defined(__STDC_VERSION__) || __STDC_VERSION__ < 202311L
+ enum {
+ 	false	= 0,
+ 	true	= 1
+ };
++#endif
+ 
+ #undef offsetof
+ #define offsetof(TYPE, MEMBER)	__builtin_offsetof(TYPE, MEMBER)
+diff --git a/include/linux/types.h b/include/linux/types.h
+index 53e0adca4b9fb516e5b7bbcaadeced855fa567b2..a5af899efc0d9720941104f4a1e02c4494cbbff8 100644
+--- a/include/linux/types.h
++++ b/include/linux/types.h
+@@ -31,7 +31,9 @@ typedef __kernel_timer_t	timer_t;
+ typedef __kernel_clockid_t	clockid_t;
+ typedef __kernel_mqd_t		mqd_t;
+ 
++#if !defined(__STDC_VERSION__) || __STDC_VERSION__ < 202311L
+ typedef _Bool			bool;
++#endif
+ 
+ typedef __kernel_uid32_t	uid_t;
+ typedef __kernel_gid32_t	gid_t;
+diff --git a/include/linux/uaccess.h b/include/linux/uaccess.h
+index eddbbb65ccc4f81c58cdcb58a695e377c60805e0..fdf94b34fb2fca24082a1ecf4ac82c1ed43f6c73 100644
+--- a/include/linux/uaccess.h
++++ b/include/linux/uaccess.h
+@@ -813,7 +813,7 @@ for (bool done = false; !done; done = true)					\
+ 	for (auto _tmpptr = __scoped_user_access_begin(mode, uptr, size, elbl);	\
+ 	     !done; done = true)						\
+ 		/* Force modified pointer usage within the scope */		\
+-		for (const auto uptr  __cleanup(__scoped_user_##mode##_access_end) = \
++		for (auto const uptr  __cleanup(__scoped_user_##mode##_access_end) = \
+ 		     _tmpptr; !done; done = true)
+ 
+ /**
+diff --git a/init/Kconfig b/init/Kconfig
+index ad592fdf29af4f8e1040d4d695fc845d583eff04..6a80a00889353d3d6efcf3fef7bfe309ea008f62 100644
+--- a/init/Kconfig
++++ b/init/Kconfig
+@@ -118,18 +118,18 @@ config GCC_ASM_GOTO_OUTPUT_BROKEN
+ config CC_HAS_ASM_GOTO_OUTPUT
+ 	def_bool y
+ 	depends on !GCC_ASM_GOTO_OUTPUT_BROKEN
+-	depends on $(success,echo 'int foo(int x) { asm goto ("": "=r"(x) ::: bar); return x; bar: return 0; }' | $(CC) -x c - -c -o /dev/null)
++	depends on $(success,echo 'int foo(int x) { __asm__ goto ("": "=r"(x) ::: bar); return x; bar: return 0; }' | $(CC) -std=c23 -x c - -c -o /dev/null)
+ 
+ config CC_HAS_ASM_GOTO_TIED_OUTPUT
+ 	depends on CC_HAS_ASM_GOTO_OUTPUT
+ 	# Detect buggy gcc and clang, fixed in gcc-11 clang-14.
+-	def_bool $(success,echo 'int foo(int *x) { asm goto (".long (%l[bar]) - .": "+m"(*x) ::: bar); return *x; bar: return 0; }' | $CC -x c - -c -o /dev/null)
++	def_bool $(success,echo 'int foo(int *x) { __asm__ goto (".long (%l[bar]) - .": "+m"(*x) ::: bar); return *x; bar: return 0; }' | $(CC) -std=c23 -x c - -c -o /dev/null)
+ 
+ config TOOLS_SUPPORT_RELR
+ 	def_bool $(success,env "CC=$(CC)" "LD=$(LD)" "NM=$(NM)" "OBJCOPY=$(OBJCOPY)" $(srctree)/scripts/tools-support-relr.sh)
+ 
+ config CC_HAS_ASM_INLINE
+-	def_bool $(success,echo 'void foo(void) { asm inline (""); }' | $(CC) -x c - -c -o /dev/null)
++	def_bool $(success,echo 'void foo(void) { __asm__ __inline__ (""); }' | $(CC) -std=c23 -x c - -c -o /dev/null)
+ 
+ config CC_HAS_ASSUME
+ 	bool
+diff --git a/kernel/dma/pool.c b/kernel/dma/pool.c
+index 381b3cb28368fcc18b9e1c563d0a62c0a1f2e021..c17331430ad915f273f400e5e880e067fd994631 100644
+--- a/kernel/dma/pool.c
++++ b/kernel/dma/pool.c
+@@ -77,8 +77,11 @@ static bool cma_in_zone(gfp_t gfp)
+ 	end = cma_get_base(cma) + size - 1;
+ 	if (IS_ENABLED(CONFIG_ZONE_DMA) && (gfp & GFP_DMA))
+ 		return end <= zone_dma_limit;
+-	if (IS_ENABLED(CONFIG_ZONE_DMA32) && (gfp & GFP_DMA32))
+-		return end <= max(DMA_BIT_MASK(32), zone_dma_limit);
++	if (IS_ENABLED(CONFIG_ZONE_DMA32) && (gfp & GFP_DMA32)) {
++		const unsigned long long dma32_mask = DMA_BIT_MASK(32);
++
++		return end <= max(dma32_mask, zone_dma_limit);
++	}
+ 	return true;
+ }
+ 
+diff --git a/kernel/dma/swiotlb.c b/kernel/dma/swiotlb.c
+index b973f666bb5084fb3fc178dafd9fd8dd1a74d423..99b71125736224b89f8be752fa4d8e15f705f0f0 100644
+--- a/kernel/dma/swiotlb.c
++++ b/kernel/dma/swiotlb.c
+@@ -567,12 +567,15 @@ int swiotlb_init_late(size_t size, gfp_t gfp_mask,
+ #ifdef CONFIG_SWIOTLB_DYNAMIC
+ 	if (!remap)
+ 		io_tlb_default_mem.can_grow = true;
+-	if (IS_ENABLED(CONFIG_ZONE_DMA) && (gfp_mask & __GFP_DMA))
++	if (IS_ENABLED(CONFIG_ZONE_DMA) && (gfp_mask & __GFP_DMA)) {
+ 		io_tlb_default_mem.phys_limit = zone_dma_limit;
+-	else if (IS_ENABLED(CONFIG_ZONE_DMA32) && (gfp_mask & __GFP_DMA32))
+-		io_tlb_default_mem.phys_limit = max(DMA_BIT_MASK(32), zone_dma_limit);
+-	else
++	} else if (IS_ENABLED(CONFIG_ZONE_DMA32) && (gfp_mask & __GFP_DMA32)) {
++		const unsigned long long dma32_mask = DMA_BIT_MASK(32);
++
++		io_tlb_default_mem.phys_limit = max(dma32_mask, zone_dma_limit);
++	} else {
+ 		io_tlb_default_mem.phys_limit = virt_to_phys(high_memory - 1);
++	}
+ #endif
+ 
+ 	if (!default_nareas)
+diff --git a/net/rxrpc/input.c b/net/rxrpc/input.c
+index 73cafe6bfa9f54765f47c5ab2662f2eef4adb9af..973629073e9b32e56f14d27e7862e4c0feabb56a 100644
+--- a/net/rxrpc/input.c
++++ b/net/rxrpc/input.c
+@@ -631,6 +631,7 @@ static bool rxrpc_input_split_jumbo(struct rxrpc_call *call, struct sk_buff *skb
+ 	unsigned int len = skb->len - offset;
+ 	bool notify = false;
+ 	int ack_reason = 0, count = 1, stat_ix;
++	const size_t jumbo_capacity = ARRAY_SIZE(call->rxnet->stat_rx_jumbo);
+ 
+ 	while (sp->hdr.flags & RXRPC_JUMBO_PACKET) {
+ 		if (len < RXRPC_JUMBO_SUBPKTLEN)
+@@ -666,7 +667,7 @@ static bool rxrpc_input_split_jumbo(struct rxrpc_call *call, struct sk_buff *skb
+ 	sp->len    = len;
+ 	rxrpc_input_data_one(call, skb, &notify, &ack_serial, &ack_reason);
+ 
+-	stat_ix = umin(count, ARRAY_SIZE(call->rxnet->stat_rx_jumbo)) - 1;
++	stat_ix = umin(count, jumbo_capacity) - 1;
+ 	atomic_inc(&call->rxnet->stat_rx_jumbo[stat_ix]);
+ 
+ 	if (ack_reason > 0) {
+diff --git a/net/rxrpc/output.c b/net/rxrpc/output.c
+index 57fae49e9ce84b23173d01ffa55aa96b4b727151..4b727ddab34f1374e4842dd5e4d797c9d8739d5c 100644
+--- a/net/rxrpc/output.c
++++ b/net/rxrpc/output.c
+@@ -652,6 +652,7 @@ void rxrpc_send_data_packet(struct rxrpc_call *call, struct rxrpc_send_data_req
+ 	size_t len = sizeof(*whdr);
+ 	bool new_call = test_bit(RXRPC_CALL_BEGAN_RX_TIMER, &call->flags);
+ 	int ret, stat_ix;
++	const size_t jumbo_capacity = ARRAY_SIZE(call->rxnet->stat_tx_jumbo);
+ 
+ 	_enter("%x,%x-%x", tq->qbase, seq, seq + req->n - 1);
+ 
+@@ -662,7 +663,7 @@ void rxrpc_send_data_packet(struct rxrpc_call *call, struct rxrpc_send_data_req
+ 	call->local->kvec[0].iov_base = whdr;
+ 	call->local->kvec[0].iov_len = sizeof(*whdr);
+ 
+-	stat_ix = umin(req->n, ARRAY_SIZE(call->rxnet->stat_tx_jumbo)) - 1;
++	stat_ix = umin(req->n, jumbo_capacity) - 1;
+ 	atomic_inc(&call->rxnet->stat_tx_jumbo[stat_ix]);
+ 
+ 	len += rxrpc_prepare_data_packet(call, req, whdr);
+diff --git a/scripts/Kconfig.include b/scripts/Kconfig.include
+index fc10671c297cf3bb0184589f23f3ae5bdd8f7db4..c7a9c344332430b9fade0edbbb7ca148d6dc6005 100644
+--- a/scripts/Kconfig.include
++++ b/scripts/Kconfig.include
+@@ -25,7 +25,7 @@ failure = $(if-success,$(1),n,y)
+ 
+ # $(cc-option,<flag>)
+ # Return y if the compiler supports <flag>, n otherwise
+-cc-option = $(success,trap "rm -rf .tmp_$$" EXIT; mkdir .tmp_$$; $(CC) -Werror $(CLANG_FLAGS) $(1) -c -x c /dev/null -o .tmp_$$/tmp.o)
++cc-option = $(success,trap "rm -rf .tmp_$$" EXIT; mkdir .tmp_$$; $(CC) -std=c23 -Werror $(CLANG_FLAGS) $(1) -c -x c /dev/null -o .tmp_$$/tmp.o)
+ 
+ # $(ld-option,<flag>)
+ # Return y if the linker supports <flag>, n otherwise
+diff --git a/security/keys/trusted-keys/trusted_tpm2.c b/security/keys/trusted-keys/trusted_tpm2.c
+index a9b8a31a637ce894c5335d603b14dc64d87abbe8..02da5bee85c3b8664e1a53283abd934b346185da 100644
+--- a/security/keys/trusted-keys/trusted_tpm2.c
++++ b/security/keys/trusted-keys/trusted_tpm2.c
+@@ -46,14 +46,14 @@ static int tpm2_key_encode(struct trusted_key_payload *payload,
+ 			       asn1_oid_len(tpm2key_oid));
+ 
+ 	if (options->blobauth_len == 0) {
+-		unsigned char bool[3], *w = bool;
++		unsigned char encoded_bool[3], *w = encoded_bool;
+ 		/* tag 0 is emptyAuth */
+-		w = asn1_encode_boolean(w, w + sizeof(bool), true);
++		w = asn1_encode_boolean(w, w + sizeof(encoded_bool), true);
+ 		if (WARN(IS_ERR(w), "BUG: Boolean failed to encode")) {
+ 			ret = PTR_ERR(w);
+ 			goto err;
+ 		}
+-		work = asn1_encode_tag(work, end_work, 0, bool, w - bool);
++		work = asn1_encode_tag(work, end_work, 0, encoded_bool, w - encoded_bool);
+ 	}
+ 
+ 	/*
+diff --git a/sound/soc/codecs/cros_ec_codec.c b/sound/soc/codecs/cros_ec_codec.c
+index 1148e37e29ceef43234d1f3811b4f539e8517e82..cb346abdf8b25467e57254ebc3b333275dd67edb 100644
+--- a/sound/soc/codecs/cros_ec_codec.c
++++ b/sound/soc/codecs/cros_ec_codec.c
+@@ -722,11 +722,12 @@ static int wov_set_lang(struct cros_ec_codec_priv *priv,
+ {
+ 	struct ec_param_ec_codec_wov p;
+ 	struct ec_param_ec_codec_wov_set_lang *pp = &p.set_lang_param;
++	const size_t chunk_capacity = ARRAY_SIZE(pp->buf);
+ 	size_t i, req;
+ 	int ret;
+ 
+ 	for (i = 0; i < size; i += req) {
+-		req = min(size - i, ARRAY_SIZE(pp->buf));
++		req = min(size - i, chunk_capacity);
+ 
+ 		p.cmd = EC_CODEC_WOV_SET_LANG;
+ 		memcpy(pp->hash, digest, SHA256_DIGEST_SIZE);
+diff --git a/sound/soc/codecs/cs35l56-shared.c b/sound/soc/codecs/cs35l56-shared.c
+index b37f65cd4d336a376adc2dde936881f98309b4b1..c471afe42ae93f66920831a92e2fc65484f41ac7 100644
+--- a/sound/soc/codecs/cs35l56-shared.c
++++ b/sound/soc/codecs/cs35l56-shared.c
+@@ -1682,6 +1682,8 @@ EXPORT_SYMBOL_NS_GPL(cs35l56_check_and_save_onchip_spkid_gpios, "SND_SOC_CS35L56
+ int cs35l56_configure_onchip_spkid_pads(struct cs35l56_base *cs35l56_base)
+ {
+ 	struct regmap *regmap = cs35l56_base->regmap;
++	const size_t gpio_capacity = ARRAY_SIZE(cs35l56_base->onchip_spkid_gpios);
++	const size_t pull_capacity = ARRAY_SIZE(cs35l56_base->onchip_spkid_pulls);
+ 	unsigned int addr_offset, val;
+ 	int num_gpios, num_pulls;
+ 	int i, ret;
+@@ -1691,10 +1693,8 @@ int cs35l56_configure_onchip_spkid_pads(struct cs35l56_base *cs35l56_base)
+ 	if (cs35l56_base->num_onchip_spkid_gpios == 0)
+ 		return 0;
+ 
+-	num_gpios = min(cs35l56_base->num_onchip_spkid_gpios,
+-			ARRAY_SIZE(cs35l56_base->onchip_spkid_gpios));
+-	num_pulls = min(cs35l56_base->num_onchip_spkid_pulls,
+-			ARRAY_SIZE(cs35l56_base->onchip_spkid_pulls));
++	num_gpios = min(cs35l56_base->num_onchip_spkid_gpios, gpio_capacity);
++	num_pulls = min(cs35l56_base->num_onchip_spkid_pulls, pull_capacity);
+ 
+ 	for (i = 0; i < num_gpios; i++) {
+ 		addr_offset = cs35l56_base->onchip_spkid_gpios[i] * sizeof(u32);
+@@ -1733,6 +1733,7 @@ EXPORT_SYMBOL_NS_GPL(cs35l56_configure_onchip_spkid_pads, "SND_SOC_CS35L56_SHARE
+ int cs35l56_read_onchip_spkid(struct cs35l56_base *cs35l56_base)
+ {
+ 	struct regmap *regmap = cs35l56_base->regmap;
++	const size_t gpio_capacity = ARRAY_SIZE(cs35l56_base->onchip_spkid_gpios);
+ 	unsigned int addr_offset, val;
+ 	int num_gpios;
+ 	int speaker_id = 0;
+@@ -1743,8 +1744,7 @@ int cs35l56_read_onchip_spkid(struct cs35l56_base *cs35l56_base)
+ 	if (cs35l56_base->num_onchip_spkid_gpios == 0)
+ 		return -ENOENT;
+ 
+-	num_gpios = min(cs35l56_base->num_onchip_spkid_gpios,
+-			ARRAY_SIZE(cs35l56_base->onchip_spkid_gpios));
++	num_gpios = min(cs35l56_base->num_onchip_spkid_gpios, gpio_capacity);
+ 
+ 	for (i = 0; i < num_gpios; i++) {
+ 		addr_offset = cs35l56_base->onchip_spkid_gpios[i] * sizeof(u32);
+diff --git a/sound/usb/mixer_scarlett2.c b/sound/usb/mixer_scarlett2.c
+index ed5fe746d4385631a71f715d6224b05651057e33..c28957da7933f334ab1f8ed1c4795b84144fbf06 100644
+--- a/sound/usb/mixer_scarlett2.c
++++ b/sound/usb/mixer_scarlett2.c
+@@ -7941,6 +7941,7 @@ static int scarlett2_fp_brightness_ctl_put(
+ 	struct usb_mixer_elem_info *elem = kctl->private_data;
+ 	struct usb_mixer_interface *mixer = elem->head.mixer;
+ 	struct scarlett2_data *private = mixer->private_data;
++	const size_t max_brightness = ARRAY_SIZE(scarlett2_fp_brightness_texts) - 1;
+ 	int oval, val, err;
+ 
+ 	guard(mutex)(&private->data_mutex);
+@@ -7949,8 +7950,7 @@ static int scarlett2_fp_brightness_ctl_put(
+ 		return -EBUSY;
+ 
+ 	oval = private->fp_brightness;
+-	val = min(ucontrol->value.enumerated.item[0],
+-		  ARRAY_SIZE(scarlett2_fp_brightness_texts) - 1);
++	val = min(ucontrol->value.enumerated.item[0], max_brightness);
+ 
+ 	if (oval == val)
+ 		return 0;

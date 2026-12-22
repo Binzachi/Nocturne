@@ -2,7 +2,7 @@
 
 ## Current status
 
-Nocturne Linux is in early development. There is no declared publicly supported release or published support window. Do not interpret an early boot checkpoint or source visibility as a security acceptance determination.
+Nocturne Vox is in early development. There is no declared publicly supported release or published support window. Do not interpret an early boot checkpoint or source visibility as a security acceptance determination.
 
 ## Reporting
 

@@ -10,3 +10,9 @@
 
 # Preserve the verified UEFI startup script bytes (CRLF).
 /kernel/production/portable/media/startup.nsh -text
+
+# Preserve exact maintained source, consolidated delta and original typography data.
+/kernel/source/** -text -eol
+/kernel/patches/maintained-linux-7.3.9.diff -text -eol
+/assets/typography/source/** -text -eol
+/assets/typography/source-identities.json -text -eol

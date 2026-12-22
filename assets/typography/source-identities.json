@@ -1,0 +1,8 @@
+{
+  "source/correction-candidates.json": "24c68459b5c84f2256be0d6b7f35672563ebd11645a2759714ba169ddde92fc6",
+  "source/derived-contours.json": "bcd587e04a5698ce6702a4acff46240d9c3f23575757a8bf99dd6937c144c9ba",
+  "source/desktop-optical-alignment.json": "b5c89846c0d4929bed451c19290dccc17232febdfdba39d83956785525930ec7",
+  "source/desktop-small-size-corrections.json": "9b99fa6c483066155cdf694006f6edb4764f77c8b60aa3e330c994fb23f56f99",
+  "source/geometry-closure.json": "b5017fd539519cbb68e0446a5f0413bc9299006ca100cefb1417daf52aea9d3d",
+  "source/selected-practical-ledger.csv": "ed77e79b2f791929c2ca3bbefa267e7f8f2b8edf7f571d67b0bffae672e804b7"
+}
