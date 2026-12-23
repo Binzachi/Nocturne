@@ -38,15 +38,17 @@ certpub=$(/usr/bin/openssl x509 -inform DER -in /unsigned/certs/signing_key.x509
 printf 'selected_key_public_identity\tmatch-embedded-certificate\n' | tee /evidence/key-public-match.tsv
 phase=configure-finalization
 /usr/bin/bash /recipe/configure-finalization.sh "$cn"
+[[ ${N_LOAD_LIMIT:-0} =~ ^(0|[1-9][0-9]{0,5})$ ]] || fail 'Invalid load-average limit.'
+load_args=()
+if (( ${N_LOAD_LIMIT:-0}>0 )); then load_args=(-l "$N_LOAD_LIMIT"); fi
 phase=representative-module
 printf '\n=== SIGN AND CRYPTOGRAPHICALLY VERIFY ONE ACTUAL PRIVATE MODULE ===\n'
-/usr/bin/ninja -C /work/finalization -j 1 "$module_root/kernel/arch/x86/kvm/kvm.ko.zst" > /evidence/representative-signing.log 2>&1 || { cat /evidence/representative-signing.log >&2; fail 'Representative signing stopped.'; }
-cat /evidence/representative-signing.log
+/usr/bin/ninja -C /work/finalization -j 1 "${load_args[@]}" "$module_root/kernel/arch/x86/kvm/kvm.ko.zst" 2>&1 | tee /evidence/representative-signing.log || { cat /evidence/representative-signing.log >&2; fail 'Representative signing stopped.'; }
 [[ -s "$module_root/kernel/arch/x86/kvm/kvm.ko.zst" ]] || fail 'Representative signed module missing.'
 phase=complete-module-finalization
 printf '\n=== SIGN, VERIFY AND COMPRESS ALL REMAINING PRIVATE MODULES ===\n'
-/usr/bin/ninja -C /work/finalization -j "$N_JOBS" canonical_modules > /evidence/module-finalization.log 2>&1 || { tail -n 100 /evidence/module-finalization.log >&2; fail 'Module finalization stopped.'; }
-awk '/^\[[0-9]+\/[0-9]+\]/ {n++;if(n<=7||n%500==0)print;last=$0}END{if(n)print last;print "Observed remaining finalization progress lines:",n;exit(n!=5858)}' /evidence/module-finalization.log || fail 'Unexpected remaining finalization operation count.'
+/usr/bin/ninja -C /work/finalization -j "$N_JOBS" "${load_args[@]}" canonical_modules 2>&1 | tee /evidence/module-finalization.log || { tail -n 100 /evidence/module-finalization.log >&2; fail 'Module finalization stopped.'; }
+awk '/^\[[0-9]+\/[0-9]+\]/ {n++}END{print "Observed remaining finalization progress lines:",n+0;exit(n!=5858)}' /evidence/module-finalization.log || fail 'Unexpected remaining finalization operation count.'
 awk -v p="$module_root/" '$1=="VERIFIED_MODULE"{if(NF!=2||index($2,p)!=1){bad=1;next}print substr($2,length(p)+1);n++}END{exit(bad||n!=5859)}' /evidence/representative-signing.log /evidence/module-finalization.log | sort > /evidence/verified-module-outputs.txt || fail 'Cryptographic verification record count differs.'
 cmp -- /evidence/verified-module-outputs.txt /evidence/expected-staged-modules.txt || fail 'Verified signed module membership differs.'
 (cd -- "$module_root" && find -P . -type f -name '*.ko.zst' -printf '%P\n' | sort) > /evidence/actual-staged-modules.txt

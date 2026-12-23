@@ -46,9 +46,11 @@ cat /evidence/configure.log
 /usr/bin/ninja -C /work/build -t commands initial_userspace > /evidence/commands.txt
 # Examine the real graph; no native or bootstrap compiler paths may participate.
 if grep -nE '/home/|/usr/bin/(gcc|g\+\+)([[:space:]]|$)|/usr/lib/gcc/|(^|[[:space:]"])-std=(gnu[^[:space:]"]*|c2x)([[:space:]"]|$)' /evidence/commands.txt > /evidence/rejected-commands.txt; then fail 'Unexpected compiler, path or language binding.'; else [[ $? == 1 ]] || fail 'Command audit failed.'; fi
+[[ ${N_LOAD_LIMIT:-0} =~ ^(0|[1-9][0-9]{0,5})$ ]] || fail 'Invalid load-average limit.'
+load_args=()
+if (( ${N_LOAD_LIMIT:-0}>0 )); then load_args=(-l "$N_LOAD_LIMIT"); fi
 phase=production
-/usr/bin/ninja -C /work/build -j "$N_JOBS" -v initial_userspace > /evidence/build.log 2>&1 || { tail -n 100 /evidence/build.log >&2; fail 'Native userspace production failed.'; }
-cat /evidence/build.log
+/usr/bin/ninja -C /work/build -j "$N_JOBS" "${load_args[@]}" -v initial_userspace 2>&1 | tee /evidence/build.log || { tail -n 100 /evidence/build.log >&2; fail 'Native userspace production failed.'; }
 if grep -inE '(^|[[:space:]])(warning:|error:|fatal error:)|^CMake (Warning|Error)' /evidence/configure.log /evidence/build.log > /evidence/diagnostics.txt; then fail 'Unreconciled production diagnostic.'; else [[ $? == 1 ]] || fail 'Diagnostic audit failed.'; fi
 phase=artifact-reconciliation
 cd /work/build

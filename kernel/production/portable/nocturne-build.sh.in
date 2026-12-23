@@ -1,0 +1,904 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+# Nocturne Vox — authenticated independent production launcher template.
+# Bind the four release identities only after the source commit and annotated
+# tag have been signed. Distribute the resulting launcher with authenticated
+# checksums and the exact production archive and public verification material.
+# No installation, VM launch, toolchain reconstruction or repository mutation
+# outside this operation-owned acquisition is performed.
+set -Eeuo pipefail
+umask 077
+export LC_ALL=C PATH=/usr/bin:/bin TZ=UTC
+fail() { printf 'STOP: %s\n' "$*" >&2; exit 1; }
+usage() {
+    cat <<'USAGE'
+Nocturne Vox — independent production interface
+Usage: bash nocturne-build.sh [options]
+  --plan                     Show resolved settings; no acquisition or production
+  --accept-defaults          Skip customization menu, retain authorization prompts
+  --delivery-directory DIR   Existing pinned archive and public verification keys
+  --work-dir DIR             Existing workspace parent
+  --source-dir DIR           Existing source parent (default workspace)
+  --build-dir DIR            Existing build parent (default workspace)
+  --out-dir DIR              Existing parent for freshly produced optical media
+  --log-dir DIR              Optional additional raw production transcript parent
+  --jobs N                   Explicit ordinary Ninja jobs; 0 = automatic
+  --ram-budget-mib N          Scheduling budget, not a hard cap; 0 = automatic
+  --btf-jobs N                Explicit concurrent BTF links; 0 = automatic
+  --load-average N           Ninja load scheduling limit; 0 = none
+  --cpu-quota N              Hard CPU quota in percent of one logical CPU; 0 = none
+  --memory-max-mib N          Hard accounted RAM cap; 0 = none
+  --measure                  Use an existing host user resource scope for metrics
+  --signing-mode generate|reuse
+  --signing-cert FILE --signing-key FILE  Reuse an independent compatible pair
+  --progress compact|detailed|verbose
+  --help
+Hard caps or a dedicated measurement scope require an existing usable
+host systemd user scope and cgroup v2; neither is a target OS dependency.
+Normal builds do not require systemd-run. No unsigned product mode.
+All paths are existing, owner-controlled parents; fresh private operation
+children are allocated after authorization. Sources and build storage must
+support same-filesystem reflinks. No install, VM launch, or publication.
+USAGE
+}
+# All selected directories are existing owner-controlled parents. Fresh
+# operation children are created only after explicit authorization.
+work_parent=$(pwd -P)
+script_parent=$(dirname -- "${BASH_SOURCE[0]}")
+delivery=$(realpath -e -- "$script_parent")
+source_parent= build_parent= out_parent= log_parent=
+job_limit=0 ram_mib=0 btf_limit=0 load_limit=0 cpu_quota=0 memory_max=0
+signing_mode=generate selected_pem= selected_key= progress_mode=compact
+accept_defaults=no plan_only=no scope_child=no scope_unit= measure=no
+while (($#)); do
+    case $1 in
+        --help) usage; exit 0 ;;
+        --accept-defaults) accept_defaults=yes; shift ;;
+        --plan) plan_only=yes; shift ;;
+        --measure) measure=yes; shift ;;
+        --resource-scope-child) (($#>=2)) || fail 'Missing scope identity.'; scope_child=yes; scope_unit=$2; shift 2 ;;
+        --delivery-directory|--work-dir|--source-dir|--build-dir|--out-dir|--log-dir|--jobs|--ram-budget-mib|--btf-jobs|--load-average|--cpu-quota|--memory-max-mib|--signing-mode|--signing-cert|--signing-key|--progress)
+            (($#>=2)) || fail "Missing value for $1"
+            case $1 in
+                --delivery-directory) delivery=$2 ;;
+                --work-dir) work_parent=$2 ;;
+                --source-dir) source_parent=$2 ;;
+                --build-dir) build_parent=$2 ;;
+                --out-dir) out_parent=$2 ;;
+                --log-dir) log_parent=$2 ;;
+                --jobs) job_limit=$2 ;;
+                --ram-budget-mib) ram_mib=$2 ;;
+                --btf-jobs) btf_limit=$2 ;;
+                --load-average) load_limit=$2 ;;
+                --cpu-quota) cpu_quota=$2 ;;
+                --memory-max-mib) memory_max=$2 ;;
+                --signing-mode) signing_mode=$2 ;;
+                --signing-cert) selected_pem=$2 ;;
+                --signing-key) selected_key=$2 ;;
+                --progress) progress_mode=$2 ;;
+            esac
+            shift 2 ;;
+        *) fail "Unknown argument: $1" ;;
+    esac
+done
+(( EUID != 0 )) || fail 'Use an unprivileged account, without sudo.'
+[[ $plan_only == yes || -t 0 ]] || fail 'Interactive authorization is required for production.'
+if [[ $plan_only == yes && ! -t 0 ]]; then accept_defaults=yes; fi
+for tool in bash realpath stat findmnt awk env nproc uname dirname; do
+    command -v "$tool" >/dev/null || fail "Missing required existing host utility: $tool"
+done
+machine=$(uname -m); system=$(uname -s)
+[[ $machine == x86_64 && $system == Linux ]] || fail 'Expected compatible x86-64 Linux build host.'
+canonical_dir() {
+    local resolved
+    [[ $1 == /* && -d $1 && ! -L $1 && -O $1 ]] || return 1
+    resolved=$(realpath -e -- "$1") || return 1
+    [[ $resolved == "$1" ]] || return 1
+    local mode
+    mode=$(stat -c %a -- "$1") || return 1
+    [[ $mode =~ ^[0-7]{3,4}$ ]] || return 1
+    (( (8#$mode & 0022) == 0 ))
+}
+canonical_file() {
+    local resolved
+    [[ $1 == /* && -f $1 && ! -L $1 && -O $1 ]] || return 1
+    resolved=$(realpath -e -- "$1") || return 1
+    [[ $resolved == "$1" ]] || return 1
+    local mode
+    mode=$(stat -c %a -- "$1") || return 1
+    [[ $mode =~ ^[0-7]{3,4}$ ]] || return 1
+    (( (8#$mode & 0022) == 0 ))
+}
+verify_file() {
+    [[ $1 =~ ^[0-9a-f]{64}$ ]] && canonical_file "$2" || fail "Unexpected file identity input: $2"
+    printf '%s  %s\n' "$1" "$2" | sha256sum --check --strict --quiet || fail "Identity differs: $2"
+}
+# Count distinct kernel-reported core sibling groups in this process's CPU
+# affinity, rather than dividing logical CPUs by a requested encoder count.
+# Quotas and memory budgets are applied separately by the caller.
+resolve_btf_schedule() {
+    local cpu_budget=$1 auto_budget=$2 ordinary_jobs=$3 requested=$4 cores
+    if cores=$(awk -v minimum="$cpu_budget" '
+        function valid_list(s) { return s ~ /^[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*$/ }
+        function contains(s,id,    a,b,n,i,lo,hi) {
+            if(!valid_list(s)) return 0
+            n=split(s,a,",")
+            for(i=1;i<=n;i++) {
+                split(a[i],b,"-"); lo=b[1]+0; hi=(index(a[i],"-")?b[2]+0:lo)
+                if(hi<lo) return 0
+                if(id>=lo&&id<=hi) return 1
+            }
+            return 0
+        }
+        $1=="Cpus_allowed_list:" {if(++records!=1||NF!=2) bad=1; affinity=$2}
+        END {
+            if(bad||records!=1||!valid_list(affinity)) exit 1
+            n=split(affinity,ranges,",")
+            for(i=1;i<=n;i++) {
+                split(ranges[i],r,"-"); first=r[1]+0; last=(index(ranges[i],"-")?r[2]+0:first)
+                if(last<first||last>2147483647) exit 1
+                for(cpu=first;cpu<=last;cpu++) {
+                    if(allowed[cpu]++) exit 1
+                    path=sprintf("/sys/devices/system/cpu/cpu%d/topology/core_cpus_list",cpu)
+                    if((getline group < path)!=1) {close(path);exit 1}
+                    if((getline extra < path)!=0) {close(path);exit 1}
+                    if(close(path)!=0||!contains(group,cpu)) exit 1
+                    if(!groups[group]++) count++
+                    logical++
+                }
+            }
+            if(logical<minimum||count<1||count>logical) exit 1
+            printf "%d\n",count
+        }' /proc/self/status 2>/dev/null) && [[ $cores =~ ^[1-9][0-9]{0,5}$ ]]; then
+        detected_cores=$cores; btf_topology=physical-cores
+        btf_recommended=$cores
+    else
+        # A host that does not expose reliable topology can still use its
+        # discovered logical scheduling budget. Report the fallback explicitly.
+        detected_cores=0; btf_topology=logical-budget-fallback
+        btf_recommended=$cpu_budget
+    fi
+    ((btf_recommended<=cpu_budget)) || btf_recommended=$cpu_budget
+    ((btf_recommended<=auto_budget)) || btf_recommended=$auto_budget
+    ((btf_recommended<=ordinary_jobs)) || btf_recommended=$ordinary_jobs
+    ((btf_recommended>=1)) || fail 'Insufficient resources for BTF scheduling.'
+    btf_jobs=$btf_recommended
+    if ((requested>0)); then
+        ((requested<=ordinary_jobs)) || fail 'Explicit BTF jobs exceed the actual ordinary Ninja job count.'
+        btf_jobs=$requested
+    fi
+}
+# Discover current process limits, including existing cgroup-v2 ancestors.
+# The per-stage memory divisions are admission estimates inherited from the
+# existing producer, not measured allocations or claims of optimal throughput.
+resource_capacity() {
+    local p q period ceiling used available_kib quota_cpus cg_path cg_root
+    detected_cpus=$(env -u OMP_NUM_THREADS -u OMP_THREAD_LIMIT nproc)
+    detected_mem=$(awk '$1=="MemAvailable:" {print $2;n++} END{exit(n!=1)}' /proc/meminfo)
+    [[ $detected_cpus =~ ^[1-9][0-9]{0,5}$ && $detected_mem =~ ^[1-9][0-9]{0,11}$ ]] || fail 'Cannot determine host resources.'
+    capacity_cpus=$detected_cpus; capacity_mem=$detected_mem; cg_dir=
+    if [[ -r /sys/fs/cgroup/cgroup.controllers ]]; then
+        cg_root=$(findmnt -rn -T /sys/fs/cgroup -o FSTYPE,FSROOT)
+        if [[ $cg_root == 'cgroup2 /' ]]; then
+            cg_path=$(awk -F: '$1=="0"&&$2==""{print $3;n++} END{exit(n!=1)}' /proc/self/cgroup)
+            [[ $cg_path == /* ]] || fail 'Invalid cgroup path.'
+            cg_dir=$(realpath -e -- "/sys/fs/cgroup${cg_path}")
+            [[ $cg_dir == /sys/fs/cgroup || $cg_dir == /sys/fs/cgroup/* ]] || fail 'Unexpected cgroup location.'
+            p=$cg_dir
+            while :; do
+                if [[ -r $p/cpu.max ]]; then
+                    read -r q period < "$p/cpu.max"
+                    [[ $period =~ ^[1-9][0-9]{0,8}$ ]] || fail 'Invalid cgroup CPU period.'
+                    if [[ $q != max ]]; then
+                        [[ $q =~ ^[1-9][0-9]{0,14}$ ]] || fail 'Invalid cgroup CPU quota.'
+                        quota_cpus=$((q/period)); ((quota_cpus>=1)) || quota_cpus=1
+                        ((quota_cpus>=capacity_cpus)) || capacity_cpus=$quota_cpus
+                    fi
+                fi
+                if [[ -r $p/memory.max && -r $p/memory.current ]]; then
+                    read -r ceiling < "$p/memory.max"
+                    if [[ $ceiling != max ]]; then
+                        read -r used < "$p/memory.current"
+                        [[ $ceiling =~ ^[1-9][0-9]{0,17}$ && $used =~ ^(0|[1-9][0-9]{0,17})$ ]] || fail 'Invalid cgroup memory accounting.'
+                        if ((used>=ceiling)); then available_kib=0; else available_kib=$(((ceiling-used)/1024)); fi
+                        ((available_kib>=capacity_mem)) || capacity_mem=$available_kib
+                    fi
+                fi
+                [[ $p != /sys/fs/cgroup ]] || break
+                p=${p%/*}
+            done
+        fi
+    fi
+    # A requested hard cap must be independently read back inside the actual
+    # scope before doing any work. Ancestors may impose tighter restrictions.
+    if [[ $scope_child == yes ]]; then
+        [[ -n $cg_dir && $cg_dir != /sys/fs/cgroup && $scope_unit =~ ^nocturne-build-[0-9]+-[0-9]+$ && ${cg_dir##*/} == "$scope_unit.scope" ]] || fail 'Resource scope identity is not verifiable.'
+        if ((cpu_quota>0)); then
+            read -r q period < "$cg_dir/cpu.max"
+            [[ $q =~ ^[1-9][0-9]{0,14}$ && $period =~ ^[1-9][0-9]{0,8}$ ]] && ((q*100<=cpu_quota*period)) || fail 'Requested CPU hard quota is not enforced.'
+        fi
+        if ((memory_max>0)); then
+            read -r ceiling < "$cg_dir/memory.max"
+            [[ $ceiling =~ ^[1-9][0-9]{0,17}$ ]] && ((ceiling<=memory_max*1048576)) || fail 'Requested RAM hard limit is not enforced.'
+        fi
+    fi
+    if ((cpu_quota>0)); then quota_cpus=$((cpu_quota/100)); ((quota_cpus>=1)) || quota_cpus=1; ((quota_cpus>=capacity_cpus)) || capacity_cpus=$quota_cpus; fi
+    if ((memory_max>0 && memory_max*1024<capacity_mem)); then capacity_mem=$((memory_max*1024)); fi
+    if ((ram_mib>0 && ram_mib*1024<capacity_mem)); then capacity_mem=$((ram_mib*1024)); fi
+    # Qualification candidate: ordinary jobs use a provisional 1 GiB
+    # estimate. Preserve existing 2 GiB minimum admission and the separate
+    # BTF link policy; never equate this estimate with a hard memory limit.
+    ((capacity_mem>=2097152)) || fail 'Insufficient memory for established production admission.'
+    automatic_jobs=$((capacity_mem/1048576)); ((automatic_jobs<=capacity_cpus)) || automatic_jobs=$capacity_cpus
+    kernel_jobs=$automatic_jobs; sign_jobs=$automatic_jobs
+    if ((job_limit>0)); then kernel_jobs=$job_limit; sign_jobs=$job_limit; fi
+    resolve_btf_schedule "$capacity_cpus" "$automatic_jobs" "$kernel_jobs" "$btf_limit"
+}
+validate_settings() {
+    local x p resolved fs
+    for x in "$job_limit" "$btf_limit" "$load_limit" "$cpu_quota"; do [[ $x =~ ^(0|[1-9][0-9]{0,5})$ ]] || fail 'Expected nonnegative whole-number scheduling value.'; done
+    for x in "$ram_mib" "$memory_max"; do [[ $x =~ ^(0|[1-9][0-9]{0,8})$ ]] || fail 'Expected nonnegative whole-number MiB value.'; done
+    [[ $measure == yes || $measure == no ]] || fail 'Invalid resource measurement selection.'
+    [[ $signing_mode == generate || $signing_mode == reuse ]] || fail 'Signing mode must be generate or reuse.'
+    [[ $progress_mode == compact || $progress_mode == detailed || $progress_mode == verbose ]] || fail 'Invalid progress mode.'
+    # Resolve paths, but do not create storage or acquire sources here.
+    for p in work_parent delivery source_parent build_parent out_parent log_parent; do
+        [[ -n ${!p} ]] || continue
+        resolved=$(realpath -e -- "${!p}") || fail "Invalid directory: ${!p}"
+        canonical_dir "$resolved" || fail "Expected owner-controlled directory: $resolved"
+        [[ $resolved != *$'\n'* && $resolved != *$'\t'* && $resolved != *$'\r'* && $resolved != *:* ]] || fail 'Unsupported path delimiter or control character (Git ceiling binding).'
+        fs=$(findmnt -rn -T "$resolved" -o FSTYPE)
+        [[ -n $fs && $fs != *$'\n'* && $fs != tmpfs && $fs != ramfs && $fs != devtmpfs ]] || fail "Expected disk-backed storage: $resolved"
+        printf -v "$p" '%s' "$resolved"
+    done
+    source_parent=${source_parent:-$work_parent}; build_parent=${build_parent:-$work_parent}
+    [[ $(stat -c %d -- "$source_parent") == "$(stat -c %d -- "$build_parent")" ]] || fail 'Source and build parents must support the established same-filesystem reflinks.'
+    if [[ $signing_mode == reuse ]]; then
+        [[ -n $selected_pem && -n $selected_key ]] || fail 'Supply an existing certificate and matching private key.'
+        # Reject direct symlink inputs; resolve and preserve the actual files.
+        [[ ! -L $selected_pem && ! -L $selected_key ]] || fail 'Aliased signing file.'
+        selected_pem=$(realpath -e -- "$selected_pem"); selected_key=$(realpath -e -- "$selected_key")
+        canonical_file "$selected_pem" && canonical_file "$selected_key" || fail 'Unexpected signing inputs.'
+        [[ ! "$selected_key" -ef "$selected_pem" && $(stat -c '%a:%h' -- "$selected_key") == 600:1 ]] || fail 'Expected separate owner-controlled 0600 single-link key.'
+    else
+        [[ -z $selected_pem && -z $selected_key ]] || fail 'Existing signing paths require reuse mode.'
+    fi
+    resource_capacity
+    ((kernel_jobs>0 && sign_jobs>0 && btf_jobs>0)) || fail 'Insufficient effective resources for the established scheduling admission.'
+}
+show_settings() {
+    if [[ -t 1 && ${TERM:-dumb} != dumb && ! -v NO_COLOR ]]; then
+        printf '\n\033[36mNocturne Vox | Production configuration\033[0m\n'
+    else
+        printf '\nNocturne Vox | Production configuration\n'
+    fi
+    printf '%-29s %s\n' 'Workspace parent' "$work_parent" 'Source parent' "$source_parent" 'Build parent' "$build_parent" 'Optical output parent' "${out_parent:-selected build operation}" 'Production transcript parent' "${log_parent:-no additional transcript; complete stage logs retained}" 'Delivery directory' "$delivery" 'Available CPU threads' "$detected_cpus" 'Available RAM (KiB)' "$detected_mem" 'Effective scheduling CPUs' "$capacity_cpus" 'Effective RAM budget (KiB)' "$capacity_mem" 'Kernel/userspace jobs' "$kernel_jobs (current estimate; rechecked before production)" 'Signing jobs' "$sign_jobs (current estimate; rechecked before production)" 'Concurrent BTF links' "$btf_jobs (11 encoder workers per link)" 'Automatic job recommendation' "$automatic_jobs" 'Explicit ordinary Ninja jobs' "${job_limit} (0 = automatic; positive = manual)" 'Requested RAM budget (MiB)' "${ram_mib} (0 = automatic; not a hard limit)" 'Available physical cores' "${detected_cores} (0 = topology unavailable)" 'BTF topology policy' "$btf_topology" 'Automatic BTF recommendation' "$btf_recommended" 'Explicit BTF jobs' "${btf_limit} (0 = automatic)" 'Ninja load limit' "${load_limit} (0 = none)" 'Requested CPU quota (%)' "${cpu_quota} (0 = none; 100 = one CPU equivalent)" 'Requested hard RAM cap (MiB)' "${memory_max} (0 = none)" 'Signing' "$signing_mode" 'Progress' "$progress_mode" 'Resource measurement scope' "$measure" 'Existing cgroup-v2 path' "${cg_dir:-not established}"
+    if [[ $signing_mode == reuse ]]; then printf '%-29s %s\n' 'Selected certificate' "$selected_pem" 'Selected private key' "$selected_key (read-only; never exported)"; fi
+    printf 'Each operation receives a fresh private directory; no existing build is overwritten. /work/build is an internal namespace path.\n'
+    printf 'Scheduling estimate: 1 GiB/ordinary job (qualification candidate). Automatic BTF links use distinct available physical cores, bounded by effective CPU budget, automatic ordinary-job recommendation and actual ordinary jobs; unavailable topology falls back to the logical scheduling budget. BTF encoder worker count is unchanged. Existing 2 GiB minimum memory admission retained. These are provisional scheduling estimates, not measured peak memory or proof of optimal throughput.\n'
+    if ((job_limit>automatic_jobs)); then printf 'WARNING: Manual jobs exceed the current automatic recommendation; resource scope limits, if selected, remain enforced.\n'; fi
+    if ((btf_jobs>btf_recommended)); then printf 'WARNING: Explicit BTF jobs exceed the current automatic recommendation; resource scope limits, if selected, remain enforced.\n'; fi
+    printf 'Manual ordinary and BTF jobs are explicit, not caps on automatic scheduling. Explicit BTF jobs cannot exceed actual ordinary Ninja jobs. BTF encoders retain separate nested workers; a job count is not a CPU quota.\n'
+    printf 'Ninja job and load limits are scheduling controls; only a verified host scope enforces aggregate CPU quota and memory.max. Existing swap policy remains unchanged.\n'
+    printf 'A dedicated measurement scope records aggregate CPU and accounted memory usage, if supported.\n'
+}
+ask_setting() {
+    local variable=$1 prompt=$2 answer
+    printf '%s [%s]: ' "$prompt" "${!variable}"
+    IFS= read -r answer || fail 'Configuration input ended.'
+    if [[ $answer == - && ( $variable == source_parent || $variable == build_parent || $variable == out_parent || $variable == log_parent ) ]]; then
+        printf -v "$variable" '%s' ''
+    elif [[ -n $answer ]]; then printf -v "$variable" '%s' "$answer"; fi
+}
+validate_settings
+show_settings
+if [[ $accept_defaults == no ]]; then
+    while :; do
+        printf '\nAccept these settings [1], customize [2], or exit [3]? [1]: '
+        IFS= read -r choice || fail 'Configuration input ended.'
+        case ${choice:-1} in
+            1) break ;;
+            2)
+                previous_workspace=$work_parent
+                ask_setting work_parent 'Workspace parent (existing directory)'
+                if [[ $work_parent != "$previous_workspace" ]]; then
+                    if [[ $source_parent == "$previous_workspace" ]]; then source_parent=; fi
+                    if [[ $build_parent == "$previous_workspace" ]]; then build_parent=; fi
+                fi
+                ask_setting source_parent 'Source parent (existing directory; - = workspace)'
+                ask_setting build_parent 'Build parent (existing directory; - = workspace)'
+                ask_setting out_parent 'Optical output parent (- = build operation)'
+                ask_setting log_parent 'Optional production transcript parent (- = no duplicate)'
+                ask_setting job_limit 'Explicit ordinary Ninja jobs (0 = automatic)'
+                ask_setting ram_mib 'Scheduling RAM budget in MiB (0 = automatic)'
+                ask_setting btf_limit 'Explicit concurrent BTF links (0 = automatic)'
+                ask_setting load_limit 'Ninja load-average limit (0 = none)'
+                ask_setting cpu_quota 'Hard CPU quota, percent of one CPU (0 = none)'
+                ask_setting memory_max 'Hard RAM maximum in MiB (0 = none)'
+                ask_setting measure 'Dedicated measurement scope, yes/no'
+                ask_setting signing_mode 'Signing mode (generate/reuse)'
+                if [[ $signing_mode == reuse ]]; then
+                    ask_setting selected_pem 'Existing public certificate path'
+                    ask_setting selected_key 'Existing matching private key path'
+                else selected_pem=; selected_key=; fi
+                ask_setting progress_mode 'Progress (compact/detailed/verbose)'
+                validate_settings; show_settings ;;
+            3) printf 'No changes made.\n'; exit 0 ;;
+            *) printf 'Select 1, 2, or 3.\n' ;;
+        esac
+    done
+fi
+if [[ $plan_only == yes ]]; then
+    printf 'Configuration preview only; no acquisition, key generation, resource-scope creation or compilation.\n'
+    if ((cpu_quota>0 || memory_max>0)) || [[ $measure == yes ]]; then printf 'Requested resource scope is not yet created or verified.\n'; fi
+    exit 0
+fi
+readonly checkpoint='@NOCTURNE_SOURCE_COMMIT@'
+readonly tag='@NOCTURNE_SOURCE_TAG@'
+readonly tag_object='@NOCTURNE_TAG_OBJECT@'
+readonly tree='@NOCTURNE_SOURCE_TREE@'
+[[ $checkpoint =~ ^[0-9a-f]{40}$ && $tag_object =~ ^[0-9a-f]{40}$ && $tree =~ ^[0-9a-f]{40}$ && $tag =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || fail 'Launcher is not bound to an authenticated release source checkpoint.'
+[[ $measure == yes || $measure == no ]] || fail 'Invalid resource measurement selection.'
+if [[ $scope_child == no ]] && { ((cpu_quota>0 || memory_max>0)) || [[ $measure == yes ]]; }; then
+    # Optional host-only interface. No systemd dependency in the target OS,
+    # no service or host policy changes. Reject unsupported requests.
+    command -v systemd-run >/dev/null || fail 'Selected hard limits/measurement require an existing usable user resource-scope interface.'
+    [[ -n $cg_dir ]] || fail 'Selected resource controls require a verifiable cgroup-v2 host.'
+    scope_properties=()
+    ((cpu_quota==0)) || scope_properties+=("--property=CPUQuota=${cpu_quota}%")
+    ((memory_max==0)) || scope_properties+=("--property=MemoryMax=${memory_max}M")
+    launcher_path=$(realpath -e -- "${BASH_SOURCE[0]}")
+    scope_unit=nocturne-build-${BASHPID}-${RANDOM}
+    scope_args=(--resource-scope-child "$scope_unit" --accept-defaults --delivery-directory "$delivery" --work-dir "$work_parent" --source-dir "$source_parent" --build-dir "$build_parent" --jobs "$job_limit" --ram-budget-mib "$ram_mib" --btf-jobs "$btf_limit" --load-average "$load_limit" --cpu-quota "$cpu_quota" --memory-max-mib "$memory_max" --signing-mode "$signing_mode" --progress "$progress_mode")
+    [[ -z $out_parent ]] || scope_args+=(--out-dir "$out_parent")
+    [[ -z $log_parent ]] || scope_args+=(--log-dir "$log_parent")
+    [[ $measure == no ]] || scope_args+=(--measure)
+    if [[ $signing_mode == reuse ]]; then scope_args+=(--signing-cert "$selected_pem" --signing-key "$selected_key"); fi
+    printf 'Starting requested isolated host resource scope; effective settings will be read back before authorization.\n'
+    exec systemd-run --user --scope --quiet --unit="$scope_unit" "${scope_properties[@]}" -- /usr/bin/bash "$launcher_path" "${scope_args[@]}"
+fi
+for tool in git gpg env find sort cmp sha256sum xargs mktemp mkdir chmod cat dd wc tee bwrap curl xz tar zstd flock df tail grep sed cut cp mv rm ln tr dirname basename; do
+    command -v "$tool" >/dev/null || fail "Missing required existing host production utility: $tool"
+done
+base=$work_parent
+readonly base delivery source_parent build_parent out_parent log_parent signing_mode selected_pem selected_key progress_mode
+filesystem=$(findmnt --noheadings --raw --output FSTYPE --target "$build_parent")
+[[ -n $filesystem && $filesystem != *$'\n'* && $filesystem != tmpfs && $filesystem != ramfs && $filesystem != devtmpfs ]] || fail 'Expected disk-backed build storage.'
+available=$(df -B1 --output=avail "$build_parent" | tail -n1)
+available=${available//[[:space:]]/}
+[[ $available =~ ^[0-9]+$ ]] && ((available>=30*1024*1024*1024)) || fail 'Insufficient established unsigned production storage headroom.'
+isolator=$(command -v bwrap)
+readonly isolator
+isolator_owner=$(stat -Lc %u -- "$isolator")
+[[ -x $isolator && ! -u $isolator && ! -g $isolator && $isolator_owner == 0 ]] || fail 'Expected non-setuid root-owned Bubblewrap.'
+readonly public_cert="$delivery/project-public.gpg"
+readonly upstream_cert="$delivery/linux-release-public.gpg"
+readonly production_archive="$delivery/Nocturne-Production-7.3.9-x86_64-integrated.tar.zst"
+readonly cert_hash=9da5f35a4de189a753e9a70a04cc6e90596fded5dc06eb29654936dec341e92e
+readonly upstream_cert_hash=8467aa3e7270895f8d1e27a274ea37cffffaa8d204eb4cf4991f296a8f12fc6f
+readonly archive_hash=25e066c28c41355ba46fe53579a10e82be4ff0c7af26914502cec01bf170645f
+readonly signer=4C89F5C2A098D1AE381D2714297C352023FD6175
+readonly remote=https://github.com/Binzachi/Nocturne.git
+readonly contract=kernel/production/portable/contracts
+readonly producer=kernel/production/portable/produce-clean.sh
+readonly old_pem=6fe9a99f1fd518da7e61f16442d763d11926586097ad1472015d27c96b01ae10
+readonly old_der=c7dca4e6d8fd8defa4fd946423fcc4475fb35eee98060aa6e340b6dbed490dca
+verify_file "$cert_hash" "$public_cert"
+verify_file "$upstream_cert_hash" "$upstream_cert"
+canonical_file "$production_archive" || fail 'Expected the existing extended production archive as an explicit delivery file.'
+archive_bytes=$(stat -c %s -- "$production_archive")
+[[ $archive_bytes == 220297494 ]] || fail 'Unexpected production archive size.'
+# The established acquisition producer verifies the archive digest immediately
+# before extraction. Do not perform another complete archive read here.
+printf '\nNocturne Vox — authenticated independent production\n'
+printf 'Source checkpoint: %s\nWorking parent: %s\nDelivery directory: %s\n' "$checkpoint" "$base" "$delivery"
+printf 'This operation freshly acquires source, extracts the existing toolchain, uses the explicitly selected independent signing identity, builds and signs modules, and produces an optical medium. It does not install, boot or publish anything.\n'
+consent() {
+    local choice
+    printf '%s [type yes]: ' "$1"
+    IFS= read -r choice || fail 'Authorization not received.'
+    [[ $choice == yes ]] || fail 'Operation not authorized.'
+}
+if [[ $signing_mode == generate ]]; then
+    consent 'Authorize fresh source acquisition and independent module-signing key generation?'
+else
+    consent 'Authorize fresh source acquisition and read-only access to the selected signing pair?'
+fi
+consent 'Authorize complete native kernel, userspace and optical production?'
+consent 'Authorize module signing with the selected independently controlled private key?'
+review=$(mktemp -d -- "$base/nocturne-build.XXXXXXXX")
+readonly review
+if [[ $source_parent == "$base" ]]; then source_group=$review; else source_group=$(mktemp -d -- "$source_parent/nocturne-source.XXXXXXXX"); fi
+if [[ $build_parent == "$base" ]]; then build_group=$review; else build_group=$(mktemp -d -- "$build_parent/nocturne-production.XXXXXXXX"); fi
+readonly source_group build_group
+readonly clone="$source_group/github" home="$review/home" gnupg="$review/gnupg"
+readonly snapshot="$source_group/source" manifest="$source_group/source.sha256" evidence="$review/evidence"
+readonly run="$build_group/production" dist="$build_group/production/distribution"
+readonly trust="$review/trust" upstream="$source_group/upstream" upstream_gnupg="$review/upstream-gnupg"
+readonly pristine_parent="$source_group/pristine-input"
+readonly pristine="$pristine_parent/linux-7.3.9" template="$snapshot/$contract/module-signing-x509.cnf"
+if [[ -n $out_parent ]]; then output_group=$(mktemp -d -- "$out_parent/nocturne-output.XXXXXXXX"); media_work="$output_group/media-work"; else media_work="$run/media-work"; fi
+readonly media_work
+if [[ -n $log_parent ]]; then log_group=$(mktemp -d -- "$log_parent/nocturne-log.XXXXXXXX"); console_log="$log_group/production-console.log"; else console_log=; fi
+readonly console_log
+printf '\nResolved source: %s\nResolved build: %s\nResolved optical output: %s\nResolved evidence: %s\n' "$source_group" "$run" "$media_work/media/boot.iso" "$evidence"
+phase=initialization
+operation_started=$SECONDS
+source_state=not-acquired
+upstream_state=not-acquired
+distribution_state=not-acquired
+key_state=not-created
+producer_state=not-invoked
+finish() {
+    local rc=$?
+    trap - EXIT
+    if [[ $scope_child == yes && -n $cg_dir ]]; then
+        if ! { printf 'elapsed_seconds\t%s\n' "$((SECONDS-operation_started))"; for metric in cpu.stat memory.peak memory.events cpu.max memory.max; do if [[ -r $cg_dir/$metric ]]; then printf '\n=== %s ===\n' "$metric"; cat -- "$cg_dir/$metric" || { rc=1; break; }; fi; done; } > "$evidence/resource-scope-observation.txt"; then rc=1; fi
+    fi
+    if ! printf 'phase\t%s\nexit_status\t%s\nsource_checkpoint\t%s\nsource_state\t%s\nupstream_state\t%s\ndistribution_state\t%s\nkey_state\t%s\nproducer_state\t%s\nVM_execution\tnot-executed\nend_to_end_validation\tnot-established\npublication\tnot-executed\n' "$phase" "$rc" "$checkpoint" "$source_state" "$upstream_state" "$distribution_state" "$key_state" "$producer_state" > "$evidence/build-review-status.tsv"; then rc=1; fi
+    printf '\nRetained private build: %s\nOverall exit status: %s\n' "$review" "$rc"
+    printf 'Never upload or disclose the private key or its trust directory.\n'
+    exit "$rc"
+}
+mkdir -m 700 -- "$evidence"
+trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+mkdir -m 700 -- "$home" "$gnupg" "$snapshot" "$upstream" "$upstream_gnupg" "$review/tmp" "$pristine_parent"
+export TMPDIR="$review/tmp"
+printf '%s\n' batch no-auto-key-retrieve no-autostart > "$gnupg/gpg.conf"
+# The actual producer requires same-filesystem reflinks. Establish this host
+# capability before any network acquisition using only a private owned file.
+phase=host-storage-capability
+printf '%s\n' 'Nocturne reflink capability' > "$source_group/reflink-input"
+cp --reflink=always -- "$source_group/reflink-input" "$build_group/reflink-copy" || fail 'Required source-to-build reflink capability unavailable.'
+cmp -- "$source_group/reflink-input" "$build_group/reflink-copy" || fail 'Reflink content differs.'
+rm -- "$source_group/reflink-input" "$build_group/reflink-copy"
+# Separate the only allowed network operations from all object examination
+# and materialization. An empty Git transport allowlist also protects against
+# versions which do not implement GIT_NO_LAZY_FETCH.
+clean_env() {
+    local protocols=$1
+    shift
+    env -i PATH=/usr/bin:/bin HOME="$home" GNUPGHOME="$gnupg" TMPDIR="$review/tmp" LC_ALL=C TZ=UTC \
+        GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null \
+        GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/usr/bin/false GIT_NO_REPLACE_OBJECTS=1 \
+        GIT_LITERAL_PATHSPECS=1 GIT_ALLOW_PROTOCOL="$protocols" GIT_NO_LAZY_FETCH=1 \
+        GIT_OPTIONAL_LOCKS=0 GIT_CEILING_DIRECTORIES="$source_group" "$@"
+}
+network_git() {
+    clean_env https git -c credential.helper= -c http.sslVerify=true -c protocol.version=2 \
+        -c core.hooksPath=/dev/null "$@"
+}
+offline_git() {
+    clean_env '' git -c protocol.allow=never -c core.hooksPath=/dev/null -C "$clone" "$@"
+}
+phase=public-certificate
+printf '\n=== VERIFY EXPLICIT PUBLIC PROJECT CERTIFICATE ===\n'
+# Import only the pinned public verification certificate into the isolated keyring.
+clean_env '' gpg --batch --no-options --no-auto-key-retrieve --no-autostart --import "$public_cert" > "$evidence/public-key-import.log" 2>&1 || { cat -- "$evidence/public-key-import.log" >&2; fail 'Public certificate import failed.'; }
+clean_env '' gpg --batch --no-options --no-autostart --no-auto-key-retrieve --with-colons --fingerprint --list-keys > "$evidence/public-key-identities.tsv"
+awk -F ':' -v pin="$signer" '
+    $1=="pub" {if(need)bad=1;need=1;pub++}
+    $1=="sub" {if(need)bad=1;need=0}
+    $1=="fpr" && need {if($10!=pin)bad=1;need=0;matched++}
+    END {exit(bad||need||pub!=1||matched!=1)}' "$evidence/public-key-identities.tsv" || fail 'Public certificate primary identity differs.'
+printf 'public_certificate_sha256\t%s\npublic_primary_fingerprint\t%s\n' "$cert_hash" "$signer"
+phase=fresh-anonymous-acquisition
+printf '\n=== FRESH ANONYMOUS GITHUB ACQUISITION ===\n'
+network_git clone --no-checkout --no-recurse-submodules --depth=1 --single-branch --filter=blob:none --branch "$tag" --template= -- "$remote" "$clone"
+[[ ! -e $clone/.git/objects/info/alternates && ! -L $clone/.git/objects/info/alternates ]] || fail 'Unexpected alternate Git object store.'
+origin=$(offline_git config --local --get remote.origin.url)
+[[ $origin == "$remote" ]] || fail 'Unexpected public origin.'
+observed_tag=$(offline_git rev-parse --verify "refs/tags/$tag^{tag}")
+observed_commit=$(offline_git rev-parse --verify "refs/tags/$tag^{commit}")
+observed_tree=$(offline_git rev-parse --verify "$checkpoint^{tree}")
+[[ $observed_tag == "$tag_object" && $observed_commit == "$checkpoint" && $observed_tree == "$tree" ]] || fail 'Signed public milestone identity differs.'
+verify_signature() {
+    local operation=$1 object=$2 status=$3
+    offline_git -c gpg.format=openpgp -c gpg.program=/usr/bin/gpg "$operation" --raw "$object" > "$status" 2>&1 || { cat -- "$status" >&2; fail "Signature verification failed: $operation"; }
+    awk -v pin="$signer" '
+        $1=="[GNUPG:]" && $2 ~ /^(BADSIG|ERRSIG|EXPSIG|EXPKEYSIG|REVKEYSIG|KEYREVOKED|SIGEXPIRED|NO_PUBKEY)$/ {bad=1}
+        $1=="[GNUPG:]" && $2=="GOODSIG" {good++}
+        $1=="[GNUPG:]" && $2=="VALIDSIG" {if(NF<11||($3!=pin&&$12!=pin))bad=1;valid++}
+        END {exit(bad||good!=1||valid!=1)}' "$status" || { cat -- "$status" >&2; fail "Unexpected project signature: $operation"; }
+}
+phase=signature-verification
+verify_signature verify-tag "refs/tags/$tag" "$evidence/tag-signature.log"
+verify_signature verify-commit "$checkpoint" "$evidence/commit-signature.log"
+printf 'tag_object\t%s\ncommit\t%s\ntree\t%s\nverified_signer\t%s\n' "$observed_tag" "$observed_commit" "$observed_tree" "$signer"
+# Inventory physically available objects, not all referenced objects. Never
+# walk or materialize the complete maintained-source blob set.
+inventory() {
+    offline_git cat-file --batch-all-objects --batch-check='%(objectname) %(objecttype) %(objectsize)' > "$1"
+    awk 'NF!=3||length($1)!=40||$1!~/^[0-9a-f]+$/||$2!~/^(blob|tree|commit|tag)$/||$3!~/^[0-9]+$/||seen[$1]++{bad=1}END{exit(bad||NR==0)}' "$1" || fail 'Invalid acquired-object inventory.'
+}
+pack_bytes() {
+    find -P "$clone/.git/objects/pack" -maxdepth 1 -type f -name '*.pack' -printf '%s\n' | awk '{n++;s+=$1}END{if(!n)exit 1;printf "%.0f\n",s}'
+}
+inventory "$evidence/initial-objects.tsv"
+awk '$2=="blob"{bad=1}$2=="commit"{c++}$2=="tag"{t++}END{exit(bad||c!=1||t!=1)}' "$evidence/initial-objects.tsv" || fail 'Initial filtered clone did not contain only the signed shallow revision and tree metadata.'
+initial_bytes=$(pack_bytes)
+readonly initial_bytes
+# Resolve the three authenticated selection contracts by exact tree entry; fetch
+# them in one request. No implicit fetching through git show or git archive.
+phase=selection-contract-acquisition
+contract_paths=("$contract/distribution-layout.tsv" "$contract/userspace-source.sha256" "$contract/portable-source-extra.txt")
+offline_git ls-tree -r "$checkpoint" -- "${contract_paths[@]}" > "$evidence/contract-tree.tsv"
+awk -F '\t' -v a="${contract_paths[0]}" -v b="${contract_paths[1]}" -v c="${contract_paths[2]}" '
+    NF!=2||($2!=a&&$2!=b&&$2!=c)||seen[$2]++{bad=1;next}
+    {n=split($1,x," ");if(n!=3||x[1]!~/^100(644|755)$/||x[2]!="blob"||length(x[3])!=40||x[3]!~/^[0-9a-f]+$/)bad=1;print x[3]}
+    END{exit(bad||NR!=3)}' "$evidence/contract-tree.tsv" | sort -u > "$evidence/contract-objects.txt"
+contract_count=$(wc -l < "$evidence/contract-objects.txt")
+[[ $contract_count == 3 ]] || fail 'Unexpected selection-contract object count.'
+fetch_blobs() {
+    network_git -C "$clone" -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head --recurse-submodules=no --filter=blob:none --stdin origin < "$1"
+}
+fetch_blobs "$evidence/contract-objects.txt"
+mapped=$(offline_git cat-file blob "$checkpoint:${contract_paths[0]}" | awk -F '\t' 'NF!=2{bad=1;next}{print $2}END{exit(bad||NR!=159)}')
+native=$(offline_git cat-file blob "$checkpoint:${contract_paths[1]}" | awk 'length($0)<67||substr($0,65,2)!="  "||substr($0,1,64)!~/^[0-9a-f]+$/{bad=1;next}{print "userspace/"substr($0,67)}END{exit(bad||NR!=22)}')
+# All production inputs now come directly from the authenticated signed tree.
+extra=$(offline_git cat-file blob "$checkpoint:${contract_paths[2]}" | awk 'NF!=1{bad=1;next}{print}END{exit(bad||NR!=16)}')
+mapfile -t selected <<< "$mapped"$'\n'"$native"$'\n'"$extra"
+[[ ${#selected[@]} == 197 ]] || fail 'Unexpected production source path count.'
+expected=$(printf '%s\n' "${selected[@]}" | sort -u)
+mapfile -t unique <<< "$expected"
+[[ ${#unique[@]} == 197 ]] || fail 'Duplicate selected source path.'
+base_members=()
+for path in "${selected[@]}"; do
+    [[ $path =~ ^[A-Za-z0-9_./+-]+$ && $path != /* && $path != */ && $path != *//* && ! $path =~ (^|/)\.\.?(/|$) ]] || fail 'Invalid selected source path.'
+    base_members+=("$path")
+done
+[[ ${#base_members[@]} == 197 ]] || fail 'Unexpected signed source membership.'
+phase=selected-object-acquisition
+printf '\n=== FETCH ONLY SELECTED SIGNED PRODUCTION BLOBS ===\n'
+offline_git ls-tree -r "$checkpoint" -- "${base_members[@]}" > "$evidence/selected-tree.tsv"
+# Prove path membership independently of the blob-ID list.
+printf '%s\n' "${base_members[@]}" | sort > "$evidence/expected-paths.txt"
+awk -F '\t' 'NF!=2||seen[$2]++{bad=1;next}{n=split($1,a," ");if(n!=3||a[1]!~/^100(644|755)$/||a[2]!="blob"||length(a[3])!=40||a[3]!~/^[0-9a-f]+$/)bad=1;print $2}END{exit(bad||NR!=197)}' "$evidence/selected-tree.tsv" | sort > "$evidence/actual-paths.txt"
+cmp -- "$evidence/expected-paths.txt" "$evidence/actual-paths.txt" || fail 'Signed tree path membership differs.'
+awk -F '\t' '{split($1,a," ");print a[3]}' "$evidence/selected-tree.tsv" > "$evidence/materialization-ids.txt"
+sort -u "$evidence/materialization-ids.txt" > "$evidence/selected-object-ids.txt"
+# Determine actual missing objects with lazy fetching disabled. Explicitly
+# request only those missing IDs, never an entire commit or tree of blobs.
+offline_git cat-file --batch-check='%(objectname) %(objecttype)' < "$evidence/selected-object-ids.txt" > "$evidence/selected-availability.tsv"
+awk 'NF!=2||length($1)!=40||$1!~/^[0-9a-f]+$/||($2!="blob"&&$2!="missing"){bad=1;next}$2=="missing"{print $1}END{exit(bad)}' "$evidence/selected-availability.tsv" > "$evidence/missing-object-ids.txt"
+if [[ -s $evidence/missing-object-ids.txt ]]; then fetch_blobs "$evidence/missing-object-ids.txt"; fi
+inventory "$evidence/acquired-objects.tsv"
+awk '$2=="blob"{print $1}' "$evidence/acquired-objects.tsv" | sort > "$evidence/acquired-blob-ids.txt"
+cmp -- "$evidence/selected-object-ids.txt" "$evidence/acquired-blob-ids.txt" || fail 'Acquired blob membership includes missing or unrequested objects.'
+awk '$2!="blob"{print}' "$evidence/initial-objects.tsv" > "$evidence/initial-metadata.tsv"
+awk '$2!="blob"{print}' "$evidence/acquired-objects.tsv" > "$evidence/acquired-metadata.tsv"
+cmp -- "$evidence/initial-metadata.tsv" "$evidence/acquired-metadata.tsv" || fail 'Unexpected new non-blob Git objects.'
+# Create only the directories necessary to hold the selected files.
+parents=() executables=()
+while IFS=$'\t' read -r record path; do
+    read -r filemode kind oid <<< "$record"
+    [[ $path != */* ]] || parents+=("$snapshot/${path%/*}")
+    [[ $filemode != 100755 ]] || executables+=("$snapshot/$path")
+done < "$evidence/selected-tree.tsv"
+if ((${#parents[@]})); then
+    printf '%s\n' "${parents[@]}" | sort -u > "$evidence/materialization-directories.txt"
+    mapfile -t dirs < "$evidence/materialization-directories.txt"
+    mkdir -p -m 700 -- "${dirs[@]}"
+fi
+phase=offline-blob-materialization
+printf '\n=== MATERIALIZE AUTHENTICATED RAW BLOBS WITHOUT NETWORK ACCESS ===\n'
+# One batch reader, exact length-delimited binary copies. Git is not asked to
+# initialize an archive index, apply attributes, convert bytes, or read any
+# unselected blob. Both sides of the pipeline must succeed. File identities
+# are independently rehashed by one Git hash-object invocation afterwards.
+materialize() {
+    local record path filemode kind oid actual_oid actual_kind size excess separator extra_byte
+    while IFS=$'\t' read -r record path <&3; do
+        read -r filemode kind oid <<< "$record"
+        IFS=' ' read -r actual_oid actual_kind size excess || fail 'Truncated batch object header.'
+        [[ $actual_oid == "$oid" && $actual_kind == blob && $size =~ ^[0-9]+$ && -z $excess ]] || fail "Unexpected batch object header for $path."
+        [[ ! -e $snapshot/$path && ! -L $snapshot/$path ]] || fail "Unexpected source collision: $path"
+        dd iflag=fullblock,count_bytes bs=65536 count="$size" status=none > "$snapshot/$path"
+        IFS= read -r -n 1 separator || fail "Missing batch separator for $path."
+        [[ -z $separator ]] || fail "Unexpected batch separator for $path."
+    done 3< "$evidence/selected-tree.tsv"
+    if IFS= read -r -n 1 extra_byte; then fail 'Unexpected trailing batch data.'; fi
+}
+offline_git cat-file --batch < "$evidence/materialization-ids.txt" | materialize
+if ((${#executables[@]})); then chmod 700 -- "${executables[@]}"; fi
+awk -F '\t' -v root="$snapshot/" '{print root $2}' "$evidence/selected-tree.tsv" > "$evidence/materialized-files.txt"
+offline_git hash-object --no-filters --stdin-paths < "$evidence/materialized-files.txt" > "$evidence/materialized-blob-ids.txt"
+cmp -- "$evidence/materialization-ids.txt" "$evidence/materialized-blob-ids.txt" || fail 'Materialized file differs from signed Git blob.'
+# Confirm the tracked executable mode and absence of unintended source members.
+(cd -- "$snapshot" && find -P . -type f -printf '%P\t%m\n' | sort) > "$evidence/materialized-modes.tsv"
+awk -F '\t' '{split($1,a," ");print $2 "\t" (a[1]=="100755"?"700":"600")}' "$evidence/selected-tree.tsv" | sort > "$evidence/expected-modes.tsv"
+cmp -- "$evidence/materialized-modes.tsv" "$evidence/expected-modes.tsv" || fail 'Materialized source modes or paths differ.'
+# No runtime source patching: all 197 selected bytes and executable modes
+# were materialized from the verified commit. This pin is the exact Review 06
+# production-input manifest; documentation and the launcher template are
+# intentionally outside the producer's selected source contract.
+unexpected=$(find -P "$snapshot" ! -type f ! -type d -print -quit)
+[[ -z $unexpected ]] || fail 'Unexpected selected source type.'
+actual=$(cd -- "$snapshot" && find -P . -type f -printf '%P\n' | sort)
+[[ $actual == "$expected" ]] || fail 'Selected signed source membership differs.'
+(cd -- "$snapshot" && find -P . -type f -print0 | sort -z | xargs -0 -r sha256sum --) > "$manifest"
+printf '%s  %s\n' 03ff1bcd4736818cceb048834dd1a2eb7c0aaf1b810c449051d40edc8e442705 "$manifest" | sha256sum --check --strict
+producer_blob=$(offline_git hash-object --no-filters "$snapshot/$producer")
+[[ $producer_blob == bd17c3f85f44fb7cdc1a7fb7125f45901bd029df ]] || fail 'Qualified integrated producer differs.'
+bash -n "$snapshot/$producer"
+phase=final-object-accounting
+inventory "$evidence/final-objects.tsv"
+cmp -- "$evidence/acquired-objects.tsv" "$evidence/final-objects.tsv" || fail 'Git objects changed during offline materialization.'
+final_bytes=$(pack_bytes)
+initial_count=$(wc -l < "$evidence/initial-objects.tsv")
+selected_count=$(wc -l < "$evidence/selected-object-ids.txt")
+final_count=$(wc -l < "$evidence/final-objects.tsv")
+[[ $initial_count =~ ^[0-9]+$ && $selected_count =~ ^[0-9]+$ && $final_count =~ ^[0-9]+$ ]] || fail 'Invalid object counts.'
+((final_count==initial_count+selected_count)) || fail 'Git object accounting differs.'
+printf 'initial_nonblob_objects\t%s\nselected_unique_blob_objects\t%s\nfinal_objects\t%s\nunrequested_blob_objects\t0\ninitial_pack_bytes_on_disk\t%s\nfinal_pack_bytes_on_disk\t%s\noffline_materialization_object_delta\t0\nsource_files\t197\nqualified_producer_blob\t%s\n' "$initial_count" "$selected_count" "$final_count" "$initial_bytes" "$final_bytes" "$producer_blob" | tee "$evidence/acquisition-accounting.tsv"
+sha256sum -- "$manifest"
+phase=fresh-source-acquisition-complete
+
+source_state=exact-fresh-signed-source
+printf '\n=== ACQUIRE AND AUTHENTICATE EXACT UPSTREAM LINUX ===\n'
+readonly linux_url=https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.9.tar.xz
+readonly linux_archive="$upstream/linux-7.3.9.tar.xz" linux_signature="$upstream/linux-7.3.9.tar.sign"
+readonly linux_hash=0b4e36affa68dcfe85fee4575e1760060fbf5d47b1794d63f9509c1a5dcc34ae
+readonly linux_signature_hash=75906f82aab1d58dc393e9920891758102766c4769d1ecc68e38e1d820b0fd09
+readonly linux_signer=647F28654894E3BD457199BE38DBBDC86092693E
+fetch_upstream() {
+    local url=$1 dest=$2 pin=$3 limit=$4
+    [[ ! -e $dest && ! -L $dest && ! -e $dest.part && ! -L $dest.part ]] || fail 'Unexpected existing upstream output.'
+    clean_env https curl --disable --fail --show-error --location --proto '=https' --proto-redir '=https' \
+        --connect-timeout 30 --max-filesize "$limit" --output "$dest.part" -- "$url"
+    verify_file "$pin" "$dest.part"
+    mv -T -- "$dest.part" "$dest"
+}
+phase=upstream-acquisition
+fetch_upstream "$linux_url" "$linux_archive" "$linux_hash" $((512*1024**2))
+fetch_upstream "${linux_url%.xz}.sign" "$linux_signature" "$linux_signature_hash" $((1024**2))
+upstream_state=exact-archive-and-signature-obtained
+upstream_gpg() {
+    clean_env '' gpg --no-options --homedir "$upstream_gnupg" --batch --no-autostart --no-auto-key-retrieve --no-auto-key-locate "$@"
+}
+phase=upstream-authentication
+upstream_gpg --import "$upstream_cert" > "$evidence/linux-public-key-import.log" 2>&1 || { cat -- "$evidence/linux-public-key-import.log" >&2; fail 'Linux public key import failed.'; }
+upstream_gpg --with-colons --fingerprint --list-keys > "$evidence/linux-public-key-identities.tsv"
+awk -F ':' -v pin="$linux_signer" '
+    $1=="pub" {if(need)bad=1;need=1;pub++}
+    $1=="sub" {if(need)bad=1;need=0}
+    $1=="fpr" && need {if($10!=pin)bad=1;need=0;matched++}
+    END {exit(bad||need||pub!=1||matched!=1)}' "$evidence/linux-public-key-identities.tsv" || fail 'Unexpected Linux release verification key.'
+xz -cd -- "$linux_archive" | upstream_gpg --status-fd 1 --verify "$linux_signature" - > "$evidence/linux-release.status" 2> "$evidence/linux-release.log" || { cat -- "$evidence/linux-release.log" >&2; fail 'Linux release signature failed.'; }
+awk -v fp="$linux_signer" '
+$1=="[GNUPG:]" {
+    if($2=="GOODSIG")g++;
+    if($2=="VALIDSIG"){v++;if($NF!=fp)bad=1}
+    if($2~/^(BADSIG|ERRSIG|EXPSIG|EXPKEYSIG|REVKEYSIG|KEYREVOKED|KEYEXPIRED|SIGEXPIRED|NO_PUBKEY|NODATA|FAILURE|ERROR|TRUST_NEVER)$/)bad=1
+}
+END{exit(bad||g!=1||v!=1)}' "$evidence/linux-release.status" || fail 'Linux signature identity or status differs.'
+upstream_state=authenticated-exact-compressed-source
+printf 'Linux archive and detached release signature: verified.\n'
+phase=upstream-extraction
+[[ ! -e $pristine && ! -L $pristine ]] || fail 'Unexpected preexisting pristine source directory.'
+tar --xz --extract --file "$linux_archive" --directory "$pristine_parent" --no-same-owner --same-permissions --keep-old-files --no-acls --no-xattrs --no-selinux
+actual=$(find -P "$pristine_parent" -mindepth 1 -maxdepth 1 -printf '%y\t%f\n')
+[[ $actual == $'d\tlinux-7.3.9' ]] || fail 'Unexpected upstream archive output membership.'
+# Preserve the authenticated upstream directory modes; the enclosing private
+# directory, not a modified upstream source mode, supplies the access boundary.
+canonical_dir "$pristine_parent" || fail 'Unexpected pristine source parent.'
+pristine_parent_mode=$(stat -c %a -- "$pristine_parent")
+[[ $pristine_parent_mode == 700 ]] || fail 'Expected owner-only pristine source parent.'
+[[ -d $pristine && ! -L $pristine && -O $pristine ]] || fail 'Unexpected extracted pristine source directory type or owner.'
+pristine_resolved=$(realpath -e -- "$pristine")
+[[ $pristine_resolved == "$pristine" ]] || fail 'Unexpected extracted pristine source path.'
+upstream_state=authenticated-extracted-source-producer-will-verify-full-layout
+# The actual source producer verifies exact 96,006-file membership and
+# layout before transformations. No duplicate source tree or reference output.
+phase=portable-distribution-acquisition
+printf '\n=== ACQUIRE THE EXACT EXISTING PORTABLE PRODUCTION DISTRIBUTION ===\n'
+bash "$snapshot/$producer" --prepare-portable-distribution "$production_archive" "$run"
+printf 'phase\tportable-distribution-prepared\nexit_status\t0\narchive_sha256\t%s\ncompilation\tnot-executed\nsigning\tnot-executed\n' "$archive_hash" | cmp -- - "$run/evidence/acquisition-status.tsv" || fail 'Fresh distribution acquisition receipt differs.'
+distribution_state=exact-existing-archive-extracted-and-verified
+# Retain the existing unsigned production storage guard immediately before
+# key generation. Actual production and finalization have their own gates.
+available=$(df -B1 --output=avail "$run" | tail -n1)
+available=${available//[[:space:]]/}
+[[ $available =~ ^[0-9]+$ ]] && ((available>=30*1024*1024*1024)) || fail 'Insufficient remaining unsigned production storage headroom.'
+if [[ $signing_mode == generate ]]; then
+phase=independent-key-generation
+mkdir -m 700 -- "$trust"
+readonly pem="$trust/module-signing-public.pem" key="$trust/module-signing-private.pem"
+printf '\n=== GENERATE INDEPENDENT MODULE SIGNING IDENTITY ===\n'
+key_state=generation-started
+"$isolator" --unshare-all --unshare-user --unshare-net --disable-userns --cap-drop ALL --die-with-parent --new-session --clearenv \
+    --ro-bind "$dist/root/usr" /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64 \
+    --ro-bind "$dist/root/etc" /etc --proc /proc --dev /dev --bind "$trust" /trust \
+    --ro-bind "$template" /module-signing-x509.cnf --ro-bind "$dist/trust/kernel-signing-public.pem" /prior-public.pem \
+    --setenv PATH /usr/bin:/bin --setenv HOME /trust --setenv TMPDIR /trust --setenv LC_ALL C --setenv TZ UTC \
+    --setenv NOCTURNE_SIGNER_CN 'Nocturne Vox Independent Build' --chdir /trust -- /bin/bash -c '
+        set -Eeuo pipefail
+        umask 077
+        openssl req -new -x509 -newkey ec -pkeyopt ec_paramgen_curve:secp384r1 -pkeyopt ec_param_enc:named_curve \
+            -noenc -utf8 -sha512 -days 36500 -batch -config /module-signing-x509.cnf \
+            -keyout /trust/module-signing-private.pem -out /trust/module-signing-public.pem -outform PEM
+        prior=$(openssl x509 -in /prior-public.pem -pubkey -noout | openssl pkey -pubin -outform DER | sha256sum)
+        selected=$(openssl x509 -in /trust/module-signing-public.pem -pubkey -noout | openssl pkey -pubin -outform DER | sha256sum)
+        [[ $selected != "$prior" ]] || { printf "STOP: Selected public key equals historical validation key.\n" >&2; exit 1; }
+        pem_hash=$(sha256sum < /trust/module-signing-public.pem); pem_hash=${pem_hash%% *}
+        der_hash=$(openssl x509 -in /trust/module-signing-public.pem -outform DER | sha256sum); der_hash=${der_hash%% *}
+        printf "%s\n%s\n" "$pem_hash" "$der_hash" > /trust/public-identities.tsv
+    '
+[[ -f $key && ! -L $key && -O $key && -f $pem && ! -L $pem && -O $pem ]] || fail 'Unexpected signing material type or ownership.'
+key_mode=$(stat -c '%a:%h' -- "$key")
+[[ $key_mode == 600:1 ]] || fail 'Independent signing key permissions or hardlink count differs.'
+mapfile -t hashes < "$trust/public-identities.tsv"
+[[ ${#hashes[@]} == 2 && ${hashes[0]} =~ ^[0-9a-f]{64}$ && ${hashes[1]} =~ ^[0-9a-f]{64}$ ]] || fail 'Invalid new public certificate identities.'
+readonly pem_hash=${hashes[0]} der_hash=${hashes[1]}
+[[ $pem_hash != "$old_pem" && $der_hash != "$old_der" ]] || fail 'Independent public certificate identity equals historical trust.'
+key_state=generated-public-key-distinct-profile-preflight-pending
+printf 'independent_public_pem_sha256\t%s\nindependent_public_der_sha256\t%s\n' "$pem_hash" "$der_hash"
+
+else
+    phase=independent-key-selection
+    readonly pem=$selected_pem key=$selected_key
+    canonical_file "$pem" && canonical_file "$key" || fail 'Signing selection changed.'
+    [[ $(stat -c '%a:%h' -- "$key") == 600:1 && ! "$key" -ef "$pem" ]] || fail 'Selected signing key type, permission or link count differs.'
+    selected_hash=$(sha256sum < "$pem"); pem_hash=${selected_hash%% *}
+    der_identity=$("$isolator" --unshare-all --unshare-user --unshare-net --disable-userns --cap-drop ALL --die-with-parent --new-session --clearenv \
+        --ro-bind "$dist/root/usr" /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind "$dist/root/etc" /etc \
+        --proc /proc --dev /dev --ro-bind "$pem" /public.pem --setenv PATH /usr/bin:/bin --setenv LC_ALL C -- /usr/bin/openssl x509 -in /public.pem -outform DER | sha256sum)
+    der_hash=${der_identity%% *}
+    [[ $pem_hash =~ ^[0-9a-f]{64}$ && $der_hash =~ ^[0-9a-f]{64}$ && $pem_hash != "$old_pem" && $der_hash != "$old_der" ]] || fail 'Selected identity must be independent of the historical delivery certificate.'
+    readonly pem_hash der_hash
+    key_state=reused-pair-profile-preflight-pending
+    printf 'independent_public_pem_sha256\t%s\nindependent_public_der_sha256\t%s\n' "$pem_hash" "$der_hash"
+fi
+
+# The existing reviewed producer verifies the exact certificate encoding and
+# matching private key before rebinding the distribution or compiling.
+phase=integrated-production
+producer_state=invoked
+printf '\n=== EXECUTE THE ESTABLISHED PORTABLE INTEGRATED PRODUCER ===\n'
+resource_capacity
+((kernel_jobs>0 && sign_jobs>0 && btf_jobs>0)) || fail 'Resources fell below production admission.'
+printf 'effective_cpu_budget\t%s\neffective_memory_budget_kib\t%s\nplanned_kernel_jobs\t%s\nplanned_signing_jobs\t%s\nplanned_btf_links\t%s\nload_limit\t%s\nautomatic_jobs\t%s\nmanual_jobs\t%s\nBTF_detected_cores\t%s\nBTF_topology_policy\t%s\nBTF_automatic_recommendation\t%s\nBTF_manual_jobs\t%s\n' "$capacity_cpus" "$capacity_mem" "$kernel_jobs" "$sign_jobs" "$btf_jobs" "$load_limit" "$automatic_jobs" "$job_limit" "$detected_cores" "$btf_topology" "$btf_recommended" "$btf_limit" | tee "$evidence/selected-resources.tsv"
+export NOCTURNE_MANUAL_JOBS=$job_limit NOCTURNE_STAGE_JOBS=$capacity_cpus NOCTURNE_STAGE_RAM_KIB=$capacity_mem NOCTURNE_BTF_LIMIT=$btf_limit NOCTURNE_LOAD_LIMIT=$load_limit NOCTURNE_MEDIA_WORK=$media_work
+# Render real producer events on the host. The namespace drivers preserve
+# complete original Ninja logs; only the live presentation is condensed.
+# Sample the same verified measurement scope at real producer events. These
+# are timestamped observations, not an exact per-phase peak measurement.
+sample_resources() {
+    local record
+    record=$(awk '
+        FILENAME==ARGV[1] && $1=="usage_usec" {cpu=$2; c++}
+        FILENAME==ARGV[2] && $1=="anon" {anon=$2; a++}
+        FILENAME==ARGV[2] && $1=="file" {file=$2; f++}
+        FILENAME==ARGV[3] {current=$1; m++}
+        FILENAME==ARGV[4] {peak=$1; p++}
+        END{if(c!=1||a!=1||f!=1||m!=1||p!=1||cpu!~/^[0-9]+$/||anon!~/^[0-9]+$/||file!~/^[0-9]+$/||current!~/^[0-9]+$/||peak!~/^[0-9]+$/)exit 1;
+            printf "%s\t%s\t%s\t%s\t%s",cpu,anon,file,current,peak}' "$cg_dir/cpu.stat" "$cg_dir/memory.stat" "$cg_dir/memory.current" "$cg_dir/memory.peak") || return 1
+    printf '%s\t%s\t%s\t%s\t%s\n' "$((SECONDS-operation_started))" "${1//$'\t'/ }" "$2" "$3" "$record" >> "$evidence/producer-resource-samples.tsv"
+}
+render_progress() {
+    local line partial= status start=$SECONDS last=$SECONDS current=0 total=0 pct=0 last_pct=-1 filled=0 bar pad active=no
+    local stage='Production' terminal=$1 progress_finished=no summary_seen=no waiting_since=$SECONDS
+    local progress_re='^\[([0-9]+)/([0-9]+)\] (.*)$'
+    local width=28
+    local signed_re='^VERIFIED_MODULE[[:blank:]]+/work/payload/lib/modules/7\.3\.9-nocturne-r28-c23-i01/kernel/([A-Za-z0-9_.+-]+/)*[A-Za-z0-9_.+-]+\.ko\.zst$'
+    local btf_re='^Dumped [1-9][0-9]* bytes of data to ([A-Za-z0-9_.+-]+/)*[A-Za-z0-9_.+-]+\.ko\.BTF(_ids)?$'
+    local btf_final_re='^Dumped [1-9][0-9]* bytes of data to \.tmp_vmlinux1\.BTF(_ids)?$'
+    local btf_trace_re='^(adding symbol [A-Za-z_][A-Za-z0-9_.$]*|patching addr +[0-9]+: ID +[0-9]+ \[[A-Za-z_][A-Za-z0-9_.$]*\]|sorting  addr +[0-9]+: cnt +[0-9]+ \[[A-Za-z_][A-Za-z0-9_.$]*\]|found kfunc [A-Za-z_][A-Za-z0-9_.$]* in [A-Za-z_][A-Za-z0-9_.$]*|resolve_btfids: function [A-Za-z_][A-Za-z0-9_.$]* already exists in BTF|resolve_btfids: updated BTF for kfunc with implicit args [A-Za-z_][A-Za-z0-9_.$]*|added arena-tagged proto for kfunc [A-Za-z_][A-Za-z0-9_.$]*: [1-9][0-9]*)$'
+    local skipped_btf=0 skipped_sign=0 sample_at=-10 sampling=no
+    if [[ $scope_child == yes && $measure == yes ]]; then
+        if printf 'elapsed_s\tstage\tcompleted\ttotal\tcpu_usage_usec\tanon_bytes\tfile_bytes\tmemory_current_bytes\tscope_memory_peak_bytes\n' > "$evidence/producer-resource-samples.tsv"; then sampling=yes; else printf 'WARNING: Cannot create resource-sample record.\n' >&2; fi
+    fi
+    while :; do
+        if [[ $sampling == yes ]] && ((SECONDS-sample_at>=2)); then
+            # A completed Ninja progress stream and subsequent verification
+            # are different intervals. Keep later samples out of the build-stage
+            # aggregate without changing the classifier's actual stage binding.
+            if [[ $progress_finished == yes ]]; then
+                if sample_resources "Post-progress: $stage" 0 0; then sample_at=$SECONDS; else printf 'WARNING: Resource sampling incomplete; complete production evidence is retained.\n' >&2; sampling=no; fi
+            else
+                if sample_resources "$stage" "$current" "$total"; then sample_at=$SECONDS; else printf 'WARNING: Resource sampling incomplete; complete production evidence is retained.\n' >&2; sampling=no; fi
+            fi
+        fi
+        line=
+        if IFS= read -r -t 10 line; then
+            line=$partial$line; partial=
+        else
+            status=$?; partial+=$line
+            if ((status>128)); then
+                # An open stream with no new event is not proof of work done.
+                if [[ $terminal == yes && $progress_mode == compact && $active == yes ]]; then printf '\r\033[K'; active=no; fi
+                if [[ $summary_seen == yes ]]; then
+                    printf '[Post-stage checks: %s] Waiting for verification or next-stage event; elapsed %02d:%02d.\n' "$stage" "$(((SECONDS-waiting_since)/60))" "$(((SECONDS-waiting_since)%60))"
+                elif [[ $progress_finished == yes ]]; then
+                    printf '[%s] All progress events received; awaiting producer completion/checks; elapsed %02d:%02d.\n' "$stage" "$(((SECONDS-waiting_since)/60))" "$(((SECONDS-waiting_since)%60))"
+                else
+                    printf '[%s] Waiting for next producer event; elapsed %02d:%02d.\n' "$stage" "$(((SECONDS-start)/60))" "$(((SECONDS-start)%60))"
+                fi
+                continue
+            fi
+            [[ -n $partial ]] || break
+            line=$partial; partial=
+        fi
+        if [[ $line == '=== '* ]]; then
+            if [[ $active == yes ]]; then printf '\n'; active=no; fi
+            stage=${line#=== }; stage=${stage% ===}
+            current=0; total=0; last_pct=-1; last=$SECONDS; start=$SECONDS; sample_at=-10; progress_finished=no; summary_seen=no
+            printf '%s\n' "$line"
+        elif [[ $line =~ $progress_re ]]; then
+            current=${BASH_REMATCH[1]}; total=${BASH_REMATCH[2]}
+            [[ $current =~ ^(0|[1-9][0-9]{0,8})$ && $total =~ ^[1-9][0-9]{0,8}$ ]] || { printf '%s\n' "$line"; continue; }
+            ((current<=total)) || { printf '%s\n' "$line"; continue; }
+            if ((current==total)) && [[ $progress_finished == no ]]; then
+                if [[ $sampling == yes ]]; then
+                    if sample_resources "$stage" "$current" "$total"; then sample_at=$SECONDS; else printf 'WARNING: Final build-stage resource sample unavailable.\n' >&2; sampling=no; fi
+                fi
+                progress_finished=yes; waiting_since=$SECONDS
+            fi
+            if [[ $progress_mode == verbose ]]; then printf '%s\n' "$line"; continue; fi
+            pct=$((current*100/total))
+            if [[ $progress_mode == detailed ]]; then
+                if ((pct!=last_pct || SECONDS-last>=10 || current==total)); then
+                    printf '%s | %d%% | elapsed %02d:%02d\n' "$line" "$pct" "$(((SECONDS-start)/60))" "$(((SECONDS-start)%60))"
+                    last_pct=$pct; last=$SECONDS
+                fi
+                continue
+            fi
+            # Update only on a percentage change or a real periodic event.
+            if ((pct!=last_pct || SECONDS-last>=10 || current==total)); then
+                filled=$((current*width/total)); printf -v bar '%*s' "$filled" ''; bar=${bar// /#}; printf -v pad '%*s' "$((width-filled))" ''; pad=${pad// /-}
+                if [[ $terminal == yes ]]; then printf '\r\033[K'; active=yes; else active=no; fi
+                if [[ $terminal == yes && ! -v NO_COLOR ]]; then printf '\033[35m'; fi
+                printf '[%s%s] %3d%%  %d/%d operations | %02d:%02d' "$bar" "$pad" "$pct" "$current" "$total" "$(((SECONDS-start)/60))" "$(((SECONDS-start)%60))"
+                if [[ $terminal == yes && ! -v NO_COLOR ]]; then printf '\033[0m'; fi
+                if [[ $terminal != yes || current == "$total" ]]; then printf '\n'; active=no; fi
+                last_pct=$pct; last=$SECONDS
+            fi
+        elif [[ $progress_finished == yes && $line =~ ^Observed[[:blank:]](remaining[[:blank:]]finalization[[:blank:]])?progress[[:blank:]]lines:[[:blank:]][0-9]+$ ]]; then
+            # The producer emits these summaries only after successful Ninja
+            # dispatch; subsequent verification can still fail. Do not claim
+            # that the whole stage or product has passed.
+            summary_seen=yes; waiting_since=$SECONDS
+            printf '%s\n' "$line"
+        elif [[ $progress_mode != verbose && ( $stage == unsigned-modules:* || $stage == final-elf:* ) && ( $line == 'Cannot find .BTF_ids or symbols sections, skip symbols resolution' || $line =~ $btf_trace_re || ( $stage == unsigned-modules:* && $line =~ $btf_re ) || ( $stage == final-elf:* && $line =~ $btf_final_re ) ) ]]; then
+            # Exact informational formats from the maintained resolve_btfids
+            # implementation. Restrict these to actual BTF production stages;
+            # warnings, errors and all other records remain visible.
+            skipped_btf=$((skipped_btf+1))
+            continue
+        elif [[ $progress_mode != verbose && ( $stage == 'SIGN, VERIFY AND COMPRESS ALL REMAINING PRIVATE MODULES' || $stage == 'SIGN AND CRYPTOGRAPHICALLY VERIFY ONE ACTUAL PRIVATE MODULE' ) && ( $line == 'CMS Verification successful' || $line =~ $signed_re ) ]]; then
+            # Actual verification records use a tab delimiter. Preserve the
+            # original per-module records in the complete signing logs.
+            skipped_sign=$((skipped_sign+1))
+            continue
+        else
+            if [[ $active == yes ]]; then printf '\n'; active=no; fi
+            printf '%s\n' "$line"
+        fi
+    done
+    [[ $active == no ]] || printf '\n'
+    if [[ $sampling == yes ]]; then
+        if [[ $progress_finished == yes ]]; then
+            sample_resources "Post-progress: $stage" 0 0 || printf 'WARNING: Final resource sample unavailable.\n' >&2
+        else
+            sample_resources "$stage" "$current" "$total" || printf 'WARNING: Final resource sample unavailable.\n' >&2
+        fi
+    fi
+    if ((skipped_btf>0 || skipped_sign>0)); then printf 'Compact presentation: %s routine BTF and %s routine signing records retained in complete stage logs.\n' "$skipped_btf" "$skipped_sign"; fi
+}
+
+producer_args=(--authorize-portable-integrated-production --authorize-module-signing "$manifest" "$pristine" "$pem" "$pem_hash" "$der_hash" "$key" "$run")
+terminal=no; [[ -t 1 && ${TERM:-dumb} != dumb ]] && terminal=yes
+if [[ -n $console_log ]]; then
+    bash "$snapshot/$producer" "${producer_args[@]}" 2>&1 | tee "$console_log" | render_progress "$terminal"
+else
+    bash "$snapshot/$producer" "${producer_args[@]}" 2>&1 | render_progress "$terminal"
+fi
+producer_state=completed
+key_state="$signing_mode-and-accepted-by-producer"
+printf 'phase\tintegrated-optical-production-complete\nexit_status\t0\nVM_execution\tnot-executed\nformal_acceptance\tnot-established\n' | cmp -- - "$run/evidence/integrated-status.tsv" || fail 'Integrated production receipt incomplete.'
+[[ -f $media_work/media/boot.iso && ! -L $media_work/media/boot.iso ]] || fail 'Expected optical medium missing.'
+phase=independent-production-complete
+printf '\nProduced candidate (not yet boot validated): %s\n' "$media_work/media/boot.iso"
+printf 'Actual VM validation remains separately authorized.\n'

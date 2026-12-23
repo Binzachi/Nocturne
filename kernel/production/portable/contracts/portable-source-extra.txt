@@ -1,0 +1,16 @@
+assets/typography/NocturneHybridMono-Regular.ttf
+kernel/production/portable/produce-clean.sh
+kernel/production/portable/contracts/abi-export.sha256
+kernel/production/portable/contracts/compiler-headers.sha256
+kernel/production/portable/contracts/distribution-layout.tsv
+kernel/production/portable/contracts/initramfs.list
+kernel/production/portable/contracts/kernel-build.sha256
+kernel/production/portable/contracts/kernel-source.sha256
+kernel/production/portable/contracts/module-signing-x509.cnf
+kernel/production/portable/contracts/portable-source-extra.txt
+kernel/production/portable/contracts/userspace-products.sha256
+kernel/production/portable/contracts/userspace-source.sha256
+kernel/production/portable/contracts/verify-initramfs.sh
+kernel/production/portable/media/produce-uefi-optical.sh
+kernel/production/portable/media/startup.nsh
+kernel/production/portable/userspace/produce-userspace.sh

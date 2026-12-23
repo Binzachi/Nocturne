@@ -14,6 +14,8 @@ Nocturne Vox (Nocturne) is founded and maintained under the direction of Justin 
 
 The maintained Linux 7.3.9 kernel (`7.3.9-nocturne-r28-c23-i01`) and all 5,859 modules were produced using the existing verified portable production environment. Modules were signed and cryptographically verified. The reproduced kernel, original early userspace, console bitmap and optical medium were produced and actual UEFI execution was observed in the permanent validation VM before the signed synchronized checkpoint `355bc29799e75abaf28c5f7d242d001a0a1d1069`. A matching independently signed `loop` module loaded under signature enforcement; a separately observed wrong-certificate case was rejected. The historical integrated run and subsequent configuration-only correction remain accurately distinguished in the [production record](kernel/production/portable/INTEGRATED-PRODUCTION.md).
 
+A subsequent fresh anonymous acquisition and integrated production qualification (Review 06) used the exact existing portable distribution, finalized all 5,859 independently signed modules, produced native userspace and optical media, and booted the exact new kernel in the permanent validation VM. The selected signed loop module was live under enforced module signatures. The production corrections are consolidated in the current source; public delivery and direct acquisition of that new signed checkpoint still require qualification. This is not formal product acceptance.
+
 | System | Current standing |
 | --- | --- |
 | Maintained kernel | Complete maintained target source, exact configuration and established production definitions |
@@ -41,7 +43,7 @@ There is no implemented graphical desktop or native graphical userspace. Graphic
 | [`assets/typography/`](assets/typography/) | Exact implemented typography input and selected editable source |
 | [`docs/`](docs/) | Authoritative documentation |
 
-See [Build](docs/BUILD.md) and the [maintained kernel contract](kernel/README.md). The exact existing verified portable toolchain used for production before the synchronized checkpoint is the authoritative environment. No replacement toolchain or reconstruction is required. Independent GitHub delivery and applicable redistribution requirements are to be established against this accurate repository representation; the production resource is not represented as already downloadable. The historical construction record is not an instruction to reconstruct external tools merely to obtain Nocturne.
+See [Build](docs/BUILD.md) and the [maintained kernel contract](kernel/README.md). Use the exact existing verified portable production environment, not a reconstruction. The public production interface and authenticated delivery contract are described in Build; the delivery resources are not represented as already published. Redistribution-specific notices, corresponding-source access and independent public acquisition remain separate release gates.
 
 ## Governance and licensing
 

@@ -80,8 +80,11 @@ if [[ $mode == source ]]; then
 fi
 awk '$5=="/inputs"{n++;if($6!~/(^|,)ro(,|$)/)bad=1}END{exit(n!=1||bad)}' /proc/self/mountinfo || fail 'Produced source not read-only.'
 [[ -d /work/build && -z $(find -P /work/build -mindepth 1 -print -quit) ]] || fail 'Expected empty fresh build directory.'
-[[ ${N_JOBS:-} =~ ^[0-9]+$ ]] && ((N_JOBS>=1 && N_JOBS<=11)) || fail 'Invalid job limit.'
-[[ ${N_BTF_JOBS:-} =~ ^[12]$ ]] && ((N_BTF_JOBS<=N_JOBS)) || fail 'Invalid BTF concurrency.'
+[[ ${N_JOBS:-} =~ ^[1-9][0-9]{0,5}$ ]] && ((N_JOBS>=1)) || fail 'Invalid job limit.'
+[[ ${N_BTF_JOBS:-} =~ ^[1-9][0-9]{0,5}$ ]] && ((N_BTF_JOBS<=N_JOBS)) || fail 'Invalid BTF concurrency.'
+[[ ${N_LOAD_LIMIT:-0} =~ ^(0|[1-9][0-9]{0,5})$ ]] || fail 'Invalid load-average limit.'
+load_args=()
+if (( ${N_LOAD_LIMIT:-0}>0 )); then load_args=(-l "$N_LOAD_LIMIT"); fi
 cd /work/build
 readonly -a prerequisites=(kernel_generated_inputs kernel_bootstrap_inputs kernel_architecture_inputs kernel_data_inputs kernel_nested_host_inputs kernel_target_preparation)
 readonly -a initial=(kernel_initial_consumers kernel_specialized_consumers kernel_module_membership)
@@ -152,8 +155,8 @@ produce() {
     local planned; planned=$(grep -Ec '^\[[0-9]+/[0-9]+\] ' "/evidence/plan-$stage.log" || true)
     ((planned>0 && planned<=maximum)) || fail "Unexpected production plan for $stage: $planned"
     printf '\n=== %s: %s operations ===\n' "$stage" "$planned"
-    ninja -C /work/build -j "$N_JOBS" "$@" > "/evidence/build-$stage.log" 2>&1 || { tail -n 100 "/evidence/build-$stage.log" >&2; fail "Production stopped: $stage"; }
-    awk '/^\[[0-9]+\/[0-9]+\] /{n++;last=$0;if(n<=7||n%1000==0)print}END{if(n>7)print last;print "Observed progress lines:",n}' "/evidence/build-$stage.log"
+    ninja -C /work/build -j "$N_JOBS" "${load_args[@]}" "$@" 2>&1 | tee "/evidence/build-$stage.log" || { tail -n 100 "/evidence/build-$stage.log" >&2; fail "Production stopped: $stage"; }
+    awk '/^\[[0-9]+\/[0-9]+\] /{n++}END{print "Observed progress lines:",n+0}' "/evidence/build-$stage.log"
     completed+=("$@")
     ninja -C /work/build -n "${completed[@]}" > "/evidence/no-op-$stage.log"
     grep -Fxq 'ninja: no work to do.' "/evidence/no-op-$stage.log" || fail "Incremental no-op failed: $stage"
